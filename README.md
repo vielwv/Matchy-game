@@ -1,9 +1,9 @@
-# 🔥 Matchy: Don't Burn Out! — The Last Spark
+# 🔥 Matchy: Don't Burn Out! — The Last Spark · V2
 
-A polished, dependency-free HTML5 Canvas endless platformer starring **Matchy**,
-the 1930s rubber-hose matchstick. Every world has a spark. Every spark has a price.
+A dependency-free HTML5 Canvas adventure platformer starring **Matchy**, the
+1930s rubber-hose matchstick. Every world has a spark. Every spark has a price.
 
-**Play:** open `index.html` in any modern browser, or serve the folder:
+**Play:** open `index.html`, or serve the folder:
 
 ```bash
 cd matchy-game
@@ -11,65 +11,100 @@ python3 -m http.server 8000
 # → http://localhost:8000
 ```
 
-Deploys as-is to **GitHub Pages** (relative paths, `.nojekyll` included).
-No build step, no external assets, no network calls.
+Deploys as-is to **GitHub Pages** (relative paths, `.nojekyll`). No build
+step, no external assets, no network calls. ~160 KB total.
 
-## How to play
+## Modes
+
+- **🗺️ Adventure** — comic intro, multiverse-rail world map, **5 worlds ×
+  3 levels** (Inkwood 1930 → Neon City → Blockverse → Persian Carpet →
+  Snow/CLS), hand-designed chunk patterns, goal portals, ★★★ + S-rank,
+  unlock progression, and a **guardian boss** capping each world:
+  👑 Matchbox King · 🚇 Chrome Conductor · 🧊 Cubic Titan · 🧞 Loom Djinn ·
+  🤖✋ The Collector (giant robot hand). Bosses have HP bars, title cards,
+  telegraphed attacks and an enrage phase.
+- **▶ Endless** — the original arcade run, now with the Giant Shoe
+  "SOLE SURVIVOR" event.
+- **📅 Daily Fuse** — same seeded world for everyone, plus **3 daily
+  missions**, streak + streak freeze.
+- **🔗 Challenge codes** — `M2.<seed>.<target>.<checksum>`; paste a friend's
+  code, beat their score, share yours back.
+
+## Mechanics (the trio)
 
 | Action | Keys | Touch / pad |
 |---|---|---|
-| Jump (variable height) | `Space` / `W` / `↑` | ⬆ button, gamepad A |
-| Flame dash | `Shift` / `X` / `K` | 💨 button, gamepad B |
-| Pace slower / faster | `A` `D` / `←` `→` | ◀ ▶ buttons, stick |
-| Pause | `P` / `Esc` | ⏸ |
-| Mute | `M` | 🔊 |
-| Dev HUD | `F3` | — |
+| Jump / double jump* | `Space` / `W` / `↑` | ⬆, gamepad A |
+| Flame dash | `Shift` / `X` | 💨, gamepad B |
+| Fireball (costs a sliver of fuse) | `F` / `J` | 🔥, gamepad Y |
+| Dimension shift Present ◑ / Echo ◐ | `Q` | ◐, gamepad LB |
+| Dragon zap command | `E` | auto-zap |
+| Pace | `A` `D` / `←` `→` | ◀ ▶, stick |
+| Photo snapshot PNG | `C` | 📸 |
+| Pause / mute / dev HUD | `P` / `M` / `F3` | ⏸ 🔊 |
 
-- **Stomp** blocky bots and robot hands, **dodge** water buckets (they soak your fuse!).
-- Collect **✦ sparks** to build a combo — hit **10×** for the STRIKE! stamp.
-- Grab powerups: 🎩 **Hat Shield** (blocks one hit), 🐲 **Dragon Egg**
-  (baby dragon buddy zaps enemies + magnetises sparks), 🏎️ **CLS Boost**
-  (invincible speed smash).
-- Run through **portals** to switch worlds: Inkwood 1930 → Neon City →
-  Blockverse → Persian Carpet → Snow / CLS Country.
-- Your **fuse** is your health (3 hits). Banked sparks unlock wardrobe skins:
-  1930 Original, Neon, Shah Matchy 👑, Gangster 🕶️, Operator 🪖.
-- **Daily Fuse**: same seeded world for everyone, every day. Share your
-  score card PNG from the game-over screen.
+\* Double jump, extra fuse, dash recharge, spark magnet, spare-hat shield,
+fireball power and a permanent dragon bond are **shop upgrades** bought with
+banked ✦ sparks (no loot boxes, no pay-to-win). Wall-slide/wall-jump on
+tall walls. Echo-dimension platforms and enemies are intangible until you
+shift. Level 1-1 teaches everything with tutorial prompts.
+
+## Progression & collection
+
+- **Wardrobe** with rarity tiers (common → legendary): 1930 Original,
+  Minimal, Neon, Shah 👑, Gangster 🕶️, Operator 🪖, Ember Knight ⚔️.
+  Skins are bought once and owned forever — spending sparks never re-locks.
+- **Achievements** (15), daily missions with spark rewards, streaks,
+  shareable score-card + photo-mode PNG snapshots.
+
+## Presentation
+
+- Landmarks per world: Azadi Tower + lanterns (Persian), neon billboards +
+  searchlights + acid rain, voxel obelisk + blocky clouds, snowy peaks +
+  parked CLS, inkwood film tower; a baby dragon circles every sky.
+- God-ray wedges, floor glow/reflection, weather (rain/embers/gold motes/
+  snow), film grain, 1930 iris-wipe transitions, boss title cards.
+- Matchy: volume-preserving squash-and-stretch, quadratic rubber-hose
+  limbs, **verlet scarf**, hat tilt + lift springs, expression states
+  (idle/focus/panic/ignite/smug), dash afterimages, hitstop + trauma shake.
+- Procedural WebAudio: SFX vocabulary + lookahead music with intensity
+  layers (combo/speed) and a boss stem, per-world scales, separate
+  music/SFX volume sliders.
+
+## Settings & save
+
+Music/SFX sliders, quality (Auto/High/Low), screen-shake toggle,
+**English / فارسی** UI with RTL layout. Save schema **V2** migrates V1
+(best, bank, skin, achievements) with a raw V1 backup kept; skin ownership
+is granted from V1 bank thresholds so nothing is ever lost.
 
 ## Engineering highlights
 
-- Fixed-timestep simulation (1/60) + render interpolation, spiral-of-death guard
-- Coyote time, jump buffering, variable jump height, apex hang, per-axis AABB
-  with one-way ledges and a forgiving hitbox
-- Seeded procedural chunk generation (mulberry32) — Daily Fuse is deterministic
-- Pooled particles / floaters / dash afterimages; zero per-frame allocation in
-  the hot path; no `shadowBlur`/filters; pre-baked film-grain tile
-- DPR capped at 2 with **adaptive quality** (frame-time EMA lowers particle
-  density, grain and DPR on weak devices); logical-resolution scaling
-- Procedural WebAudio: SFX + lookahead-scheduled music (walking bass, swung
-  hats, per-world scales), SFX/music buses + compressor, mute persisted
-- Vector rubber-hose Matchy: squash-and-stretch spring, quadratic-curve limbs,
-  hat-lag spring, dash ghosts, hitstop + trauma-based camera shake
-- `localStorage` save (best, daily best, spark bank, skin, achievements),
-  `prefers-reduced-motion` respected, pause on tab hide, gamepad support
+- Fixed-timestep sim (1/60) + interpolation, spiral guard, coyote time,
+  jump buffer, variable jump, apex hang, per-axis AABB + one-way ledges +
+  walls + dimension-filtered collision, forgiving hitbox
+- Seeded generation (mulberry32): story levels, daily and challenge codes
+  are deterministic; boss FSM with telegraphs (0.55 s) and phases
+- Pooled particles/floaters/ghosts, pre-baked grain, no `shadowBlur`/
+  filters in the hot path, DPR ≤ 2 + adaptive quality, F3 dev HUD
+- Headless Node smoke tests cover migration, story sim, boss fight/clear,
+  shop purchase, challenge codes, i18n parity and perf
+  (3600 ticks ≈ 0.12 s)
 
 ## Layout
 
 ```
-index.html          page + HUD/menu DOM
-styles.css          marquee menu, fuse HUD, touch controls
-js/game.js          the whole game (single file, no modules to load)
-docs/GAME_DESIGN.md design notes
-docs/ai-council/    design/art/viral/architecture notes from ChatGPT,
-                    Gemini, Grok and Claude, incorporated into the build
+index.html          page + HUD/menu/map/shop/missions/settings DOM
+styles.css          marquee menu, panels, boss bar, RTL
+js/game.js          the whole game (single file, ~2,750 lines)
+docs/GAME_DESIGN.md design notes (V2)
+docs/ai-council/    ChatGPT/Gemini/Grok/Claude notes, V1 + V2, incorporated
 .nojekyll           GitHub Pages
 ```
 
 ## Roadmap (PC development)
 
-- Split `js/game.js` into ES modules (`sim/` pure logic for Node tests,
-  `render/`, `core/`) — the code is already sectioned for this
-- Tauri/Electron wrap for a desktop build with the same codebase
-- Story mode: matchbox intro → Inkwood → guardian fights → The Last Spark finale
-- Service worker for offline play; online daily leaderboard
+- ES-module split (`sim/` pure logic, `render/`, `core/`) — code is
+  sectioned for it; Tauri/Electron desktop wrap
+- Ember Forest + Machine worlds, boss rush, replay GIF, online leaderboard
+- Service worker for offline play

@@ -1,9 +1,10 @@
 'use strict';
 /* ============================================================
-   MATCHY: DON'T BURN OUT! — The Last Spark
-   Vanilla HTML5 Canvas endless platformer. No dependencies.
-   Fixed-timestep sim, pooled particles, procedural WebAudio,
-   vector rubber-hose Matchy, portal worlds, daily seed.
+   MATCHY: DON'T BURN OUT! — The Last Spark · V2
+   Vanilla HTML5 Canvas adventure platformer. No dependencies.
+   Story (5 worlds x 3 levels + bosses) + Endless + Daily Fuse,
+   fireball / dimension shift / dragon trio, shop, missions,
+   EN/FA i18n, fixed-timestep sim, pooled particles, WebAudio.
    ============================================================ */
 (() => {
 
@@ -18,6 +19,8 @@ const ui = {
   powerBar: $('powerBar'), powerLabel: $('powerLabel'), powerFill: $('powerFill'),
   bestLine: $('bestLine'), bankLine: $('bankLine'), skinRow: $('skinRow'),
   muteBtn: $('muteBtn'), menuMute: $('menuMute'),
+  bossBar: $('bossBar'), bossName: $('bossName'), bossFill: $('bossFill'),
+  tutorial: $('tutorialToast'), dimBadge: $('dimBadge'),
 };
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -47,29 +50,128 @@ const dailySeed = () => {
 };
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
-// ---------------- Save ----------------
-const SAVE_KEY = 'matchy-dont-burn-out-v1';
-const save = Object.assign({
-  best: 0, bestDaily: 0, dailyDate: '', bank: 0, skin: 'original',
+// ---------------- Save (V2 schema, migrates V1) ----------------
+const SAVE_KEY = 'matchy-dont-burn-out-v2';
+const SAVE_KEY_V1 = 'matchy-dont-burn-out-v1';
+const SAVE_DEFAULTS = () => ({
+  v: 2, best: 0, bestDaily: 0, dailyDate: '', bank: 0, skin: 'original',
   muted: false, runs: 0, deaths: 0, dailies: 0, lastDaily: '', ach: {},
-}, (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })());
-const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} };
+  ownedSkins: ['original'], upgrades: {}, stars: {}, unlocked: 0, seenComic: false,
+  settings: { music: 0.8, sfx: 0.9, quality: 'auto', shake: true, lang: 'en' },
+  missions: { date: '', progress: {}, claimed: {} },
+  streak: { count: 0, last: '', freezes: 1 },
+  stats: { sparks: 0, stomps: 0, portals: 0, bosses: 0, fireballs: 0, shifts: 0, levels: 0 },
+});
+function deepMerge(base, over) {
+  if (!over || typeof over !== 'object') return base;
+  for (const k of Object.keys(base)) {
+    if (over[k] === undefined) continue;
+    if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k]) &&
+        over[k] && typeof over[k] === 'object' && !Array.isArray(over[k]))
+      deepMerge(base[k], over[k]);
+    else base[k] = over[k];
+  }
+  return base;
+}
+function loadSave() {
+  try {
+    const raw2 = localStorage.getItem(SAVE_KEY);
+    if (raw2) {
+      const parsed = JSON.parse(raw2);
+      if (parsed && parsed.v > 2) return deepMerge(SAVE_DEFAULTS(), {}); // reject future
+      return deepMerge(SAVE_DEFAULTS(), parsed || {});
+    }
+    const raw1 = localStorage.getItem(SAVE_KEY_V1);
+    if (raw1) {
+      try { localStorage.setItem(SAVE_KEY_V1 + '-backup', raw1); } catch {}
+      const v1 = JSON.parse(raw1) || {};
+      const migrated = deepMerge(SAVE_DEFAULTS(), v1);
+      migrated.v = 2;
+      // V1 unlocked skins by bank threshold: grant ownership so spending
+      // banked sparks in the V2 shop can never re-lock a skin.
+      migrated.ownedSkins = ['original'];
+      for (const sk of SKIN_COSTS_V1) if ((v1.bank || 0) >= sk[1]) migrated.ownedSkins.push(sk[0]);
+      if (v1.skin && !migrated.ownedSkins.includes(v1.skin)) migrated.ownedSkins.push(v1.skin);
+      return migrated;
+    }
+  } catch {}
+  return SAVE_DEFAULTS();
+}
+const SKIN_COSTS_V1 = [['neon',150],['shah',400],['gangster',700],['operator',1100]];
+const save = loadSave();
+let persistTimer = 0;
+const persist = () => {
+  clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
+  }, 120);
+};
+const persistNow = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} };
+
+// ---------------- i18n (EN / FA, DOM menus + RTL) ----------------
+const I18N = {
+  en: { tagline:'Every world has a spark. Every spark has a price.', adventure:'🗺️ ADVENTURE',
+    endless:'▶ ENDLESS', daily:'📅 DAILY FUSE', shop:'🛒 SHOP', missions:'🎯 MISSIONS',
+    settings:'⚙️ SETTINGS', wardrobe:'WARDROBE', playCode:'▶ Play code', makeCode:'🔗 My code',
+    jump:'jump ×2', fireball:'fireball', dimension:'dimension', storyTitle:'The Matchbox',
+    comic1:'1930. A matchbox that should not exist…', comic2:'Matchy strikes the Last Spark. Portals tear open!',
+    comic3:'A baby dragon hatches. It chooses him.', comic4:'And something giant is reaching through…',
+    begin:'🔥 BEGIN', back:'↩ Back', worldMap:'World Map', mapHint:"Clear levels, earn ★★★, beat each world's guardian.",
+    upgrades:'Upgrades', missionsTitle:"Today's Missions", settingsTitle:'Settings', musicVol:'🎵 Music',
+    sfxVol:'🔔 SFX', quality:'✨ Quality', shake:'📳 Screen shake', done:'✓ Done',
+    intermission:'Intermission', pauseText:"Matchy is catching his breath. Carefully. He's flammable.",
+    resume:'▶ Resume', photo:'📸 Photo snapshot', restart:'↻ Restart', menuBtn:'🏠 Menu',
+    again:'🔥 Strike again', nextLevel:'▶ Next level', share:'🖼 Share score card',
+    challengeCode:'🔗 Challenge code', locked:'🔒 Locked', wearing:'✓ wearing', wear:'tap to wear',
+    banked:'banked', best:'★ BEST', today:'📅 TODAY', collectHint:"Collect ✦ sparks, clear Adventure, don't get soaked!",
+    level:'Level', boss:'BOSS', maxed:'MAX', buy:'BUY', streak:'🔥 Streak', days:'days',
+    victory:'VICTORY!', levelClear:'Level clear!', goal:'Reach the portal!', beatBoss:'Defeat the guardian!',
+    soundOn:'🔊 Sound on', soundOff:'🔇 Sound off' },
+  fa: { tagline:'هر دنیا یک جرقه دارد. هر جرقه یک قیمت.', adventure:'🗺️ ماجراجویی',
+    endless:'▶ بی‌پایان', daily:'📅 فیوز روزانه', shop:'🛒 فروشگاه', missions:'🎯 مأموریت‌ها',
+    settings:'⚙️ تنظیمات', wardrobe:'کمد لباس', playCode:'▶ بازی با کد', makeCode:'🔗 کد من',
+    jump:'پرش ×۲', fireball:'گوی آتش', dimension:'بُعد', storyTitle:'قوطی کبریت',
+    comic1:'۱۹۳۰. قوطی کبریتی که نباید وجود داشته باشد…', comic2:'مچی آخرین جرقه را روشن می‌کند. پورتال‌ها باز می‌شوند!',
+    comic3:'اژدهای کوچولو از تخم بیرون می‌آید. او را انتخاب می‌کند.', comic4:'و چیزی غول‌پیکر دارد دست دراز می‌کند…',
+    begin:'🔥 شروع', back:'↩ برگشت', worldMap:'نقشه دنیا', mapHint:'مرحله‌ها را تمام کن، ★★★ بگیر و نگهبان هر دنیا را شکست بده.',
+    upgrades:'ارتقاها', missionsTitle:'مأموریت‌های امروز', settingsTitle:'تنظیمات', musicVol:'🎵 موسیقی',
+    sfxVol:'🔔 صدا', quality:'✨ کیفیت', shake:'📳 لرزش صفحه', done:'✓ تمام',
+    intermission:'استراحت', pauseText:'مچی دارد نفس می‌گیرد. با احتیاط. او قابل اشتعال است.',
+    resume:'▶ ادامه', photo:'📸 عکس', restart:'↻ از اول', menuBtn:'🏠 منو',
+    again:'🔥 دوباره روشن کن', nextLevel:'▶ مرحله بعد', share:'🖼 کارت امتیاز',
+    challengeCode:'🔗 کد چالش', locked:'🔒 قفل', wearing:'✓ پوشیده', wear:'بزن بپوش',
+    banked:'ذخیره', best:'★ بهترین', today:'📅 امروز', collectHint:'جرقه جمع کن، ماجراجویی را تمام کن، خیس نشو!',
+    level:'مرحله', boss:'غول', maxed:'کامل', buy:'بخر', streak:'🔥 رکورد روزانه', days:'روز',
+    victory:'پیروزی!', levelClear:'مرحله تمام شد!', goal:'به پورتال برس!', beatBoss:'نگهبان را شکست بده!',
+    soundOn:'🔊 صدا روشن', soundOff:'🔇 صدا خاموش' },
+};
+const t = k => (I18N[save.settings.lang] || I18N.en)[k] || I18N.en[k] || k;
+function applyLang() {
+  document.documentElement.lang = save.settings.lang;
+  document.documentElement.dir = save.settings.lang === 'fa' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+}
 
 // ---------------- Skins ----------------
 const SKINS = [
-  { id: 'original', name: '1930 Original', face: '🎩', cost: 0,
+  { id: 'original', name: '1930 Original', face: '🎩', cost: 0, rarity: 'common',
     head: '#e62e2d', wood: '#d8b07a', hat: '#17141f', glove: '#f7f4ea', shoe: '#6b4226', flame: '#ffb02e', trail: '#ff9e1b' },
-  { id: 'neon', name: 'Neon', face: '🌆', cost: 150,
+  { id: 'neon', name: 'Neon', face: '🌆', cost: 150, rarity: 'rare',
     head: '#ff2e88', wood: '#2a2a4a', hat: '#00f0ff', glove: '#e8fbff', shoe: '#c8ff2e', flame: '#00f0ff', trail: '#00f0ff' },
-  { id: 'shah', name: 'Shah Matchy', face: '👑', cost: 400,
+  { id: 'shah', name: 'Shah Matchy', face: '👑', cost: 400, rarity: 'legendary',
     head: '#e62e2d', wood: '#e8c88f', hat: '#c9a227', glove: '#fff6d8', shoe: '#7a1f2b', flame: '#ffd23e', trail: '#ffd23e' },
-  { id: 'gangster', name: 'Gangster', face: '🕶️', cost: 700,
+  { id: 'gangster', name: 'Gangster', face: '🕶️', cost: 700, rarity: 'epic',
     head: '#c41f24', wood: '#c9a06b', hat: '#26222e', glove: '#f7f4ea', shoe: '#17141f', flame: '#ff7a3c', trail: '#f7f4ea' },
-  { id: 'operator', name: 'Operator', face: '🪖', cost: 1100,
+  { id: 'operator', name: 'Operator', face: '🪖', cost: 1100, rarity: 'epic',
     head: '#d63a2e', wood: '#b99a68', hat: '#3d4a2f', glove: '#e6e2d2', shoe: '#2c2c24', flame: '#c8ff2e', trail: '#8fae4c' },
 ];
+SKINS.splice(1, 0,
+  { id: 'minimal', name: 'Minimal', face: '🤍', cost: 80, rarity: 'uncommon',
+    head: '#e62e2d', wood: '#f0e2c8', hat: '#f7f4ea', glove: '#ffffff', shoe: '#8a5a33', flame: '#ffb02e', trail: '#f3e5c3' },
+  { id: 'ember', name: 'Ember Knight', face: '⚔️', cost: 1600, rarity: 'legendary',
+    head: '#ff5a2e', wood: '#5a3a28', hat: '#3a3f4a', glove: '#cfd8e3', shoe: '#22262e', flame: '#ff2e2e', trail: '#ff5a2e' });
 const skinById = id => SKINS.find(s => s.id === id) || SKINS[0];
-const skinUnlocked = s => save.bank >= s.cost || save.skin === s.id && s.cost === 0;
+const skinUnlocked = s => save.ownedSkins.includes(s.id);
 
 // ---------------- Worlds ----------------
 const WORLDS = [
@@ -85,6 +187,149 @@ const WORLDS = [
     plat: '#4a5a6e', platTop: '#ffffff', edge: '#22303f', accent: '#e62e2d', root: 208, mode: [0, 2, 3, 7, 8] },
 ];
 
+
+// ---------------- Story campaign: 5 worlds x 3 levels ----------------
+// Hand-designed chunk-pattern sequences; boss arena caps each world.
+const LEVEL_PATTERNS = [
+  'aabacaba', 'abcaabda', 'aabcabca', 'abacdbca', 'abcabacd',
+  'abdcabca', 'abcadcba', 'abacdbac', 'abcdabca', 'abdcbacd',
+  'abcdbaca', 'abacdbcd', 'abcdcaba', 'abdcabdc', 'abcdbacd',
+];
+const BOSSES = [
+  { id:'king',  name:'👑 THE MATCHBOX KING', hp:14, reward:300 },
+  { id:'conductor', name:'🚇 THE CHROME CONDUCTOR', hp:18, reward:420 },
+  { id:'titan', name:'🧊 THE CUBIC TITAN', hp:22, reward:550 },
+  { id:'djinn', name:'🧞 THE LOOM DJINN', hp:26, reward:700 },
+  { id:'hand',  name:'🤖✋ THE COLLECTOR', hp:32, reward:1000 },
+];
+const LEVELS = [];
+for (let w = 0; w < 5; w++) for (let l = 0; l < 3; l++) {
+  const i = w * 3 + l;
+  LEVELS.push({
+    i, world: w, n: l + 1, boss: l === 2,
+    name: l === 2 ? BOSSES[w].name.replace(/^\S+\s/, '') : 'Level ' + (w + 1) + '-' + (l + 1),
+    goal: l === 2 ? 340 : 380 + w * 60 + l * 70, // metres to portal / arena
+    seed: (0x9E3779B9 ^ Math.imul(i + 1, 2654435761)) >>> 0,
+    pattern: LEVEL_PATTERNS[i],
+    par: 55 + w * 12 + l * 10, // seconds for time star
+  });
+}
+const levelStars = i => save.stars[i] || 0;
+const totalStars = () => Object.values(save.stars).reduce((a, b) => a + b, 0);
+
+// ---------------- Shop upgrades (permanent, spark bank) ----------------
+const UPGRADES = [
+  { id:'flame', icon:'🔥', name:'Flame Capacity', fa:'ظرفیت شعله', max:3, costs:[200,450,900],
+    desc:'+1 fuse segment per level', faDesc:'+۱ بخش فیوز در هر سطح' },
+  { id:'dash', icon:'💨', name:'Dash Recharge', fa:'شارژ دش', max:3, costs:[150,350,700],
+    desc:'Dash cooldown -22% per level', faDesc:'زمان دش کمتر' },
+  { id:'magnet', icon:'🧲', name:'Spark Magnet', fa:'آهنربای جرقه', max:3, costs:[150,350,700],
+    desc:'Sparks fly to you from farther', faDesc:'جرقه‌ها از دورتر می‌آیند' },
+  { id:'shield', icon:'🎩', name:'Spare Hat', fa:'کلاه اضافه', max:1, costs:[500],
+    desc:'Start every run with a Hat Shield', faDesc:'شروع با سپر کلاه' },
+  { id:'double', icon:'🪽', name:'Double Jump', fa:'پرش دوبل', max:1, costs:[600],
+    desc:'Jump again in mid-air, forever', faDesc:'پرش دوم در هوا' },
+  { id:'fire', icon:'☄️', name:'Fireball Power', fa:'قدرت گوی آتش', max:3, costs:[200,450,900],
+    desc:'Fireballs hit harder, cool faster', faDesc:'گوی آتش قوی‌تر' },
+  { id:'dragon', icon:'🐲', name:'Dragon Bond', fa:'پیوند اژدها', max:1, costs:[900],
+    desc:'Baby dragon always flies with you', faDesc:'اژدها همیشه همراهت است' },
+];
+const upgLvl = id => save.upgrades[id] || 0;
+function buildStats() {
+  return {
+    fuseMax: 3 + upgLvl('flame'),
+    dashCD: TUNE.dashCD * Math.pow(0.78, upgLvl('dash')),
+    magnetR: 90 + upgLvl('magnet') * 95,
+    startShield: upgLvl('shield') > 0,
+    doubleJump: upgLvl('double') > 0,
+    fireDmg: 1 + upgLvl('fire'),
+    fireCD: 0.55 * Math.pow(0.8, upgLvl('fire')),
+    dragonBond: upgLvl('dragon') > 0,
+  };
+}
+function buyUpgrade(id) {
+  const u = UPGRADES.find(x => x.id === id);
+  const lvl = upgLvl(id);
+  if (!u || lvl >= u.max) return false;
+  const cost = u.costs[lvl];
+  if (save.bank < cost) return false;
+  save.bank -= cost;
+  save.upgrades[id] = lvl + 1;
+  persist(); persistNow();
+  return true;
+}
+
+// ---------------- Daily missions + streak ----------------
+const MISSION_POOL = [
+  { id:'sparks', icon:'✦', en:'Collect {n} sparks', fa:'{n} جرقه جمع کن', targets:[40,70,110], reward:60 },
+  { id:'dist', icon:'🏃', en:'Run {n}m total', fa:'مجموع {n} متر بدو', targets:[600,1000,1600], reward:60 },
+  { id:'stomp', icon:'👟', en:'Stomp {n} enemies', fa:'{n} دشمن را له کن', targets:[5,9,14], reward:70 },
+  { id:'combo', icon:'🔥', en:'Reach a {n}× combo', fa:'کمبوی {n}× بگیر', targets:[8,12,16], reward:80 },
+  { id:'portal', icon:'🌀', en:'Cross {n} portals', fa:'از {n} پورتال رد شو', targets:[2,3,5], reward:70 },
+  { id:'fire', icon:'☄️', en:'Shoot {n} fireballs', fa:'{n} گوی آتش بزن', targets:[8,14,22], reward:60 },
+  { id:'level', icon:'⭐', en:'Clear {n} story level', fa:'{n} مرحله تمام کن', targets:[1,2,3], reward:100 },
+];
+function todaysMissions() {
+  const rng = mulberry32(dailySeed() ^ 0x51AB);
+  const pool = [...MISSION_POOL];
+  const out = [];
+  for (let i = 0; i < 3; i++) {
+    const m = pool.splice((rng() * pool.length) | 0, 1)[0];
+    const tier = (rng() * 3) | 0;
+    out.push({ ...m, target: m.targets[tier], reward: m.reward + tier * 30 });
+  }
+  return out;
+}
+function missionProgress(id) {
+  if (save.missions.date !== todayKey()) return 0;
+  return save.missions.progress[id] || 0;
+}
+function bumpMission(id, amount = 1, absolute = false) {
+  if (save.missions.date !== todayKey()) {
+    save.missions = { date: todayKey(), progress: {}, claimed: {} };
+  }
+  const cur = save.missions.progress[id] || 0;
+  save.missions.progress[id] = absolute ? Math.max(cur, amount) : cur + amount;
+  for (const m of todaysMissions()) {
+    if (m.id === id && !save.missions.claimed[id] &&
+        save.missions.progress[id] >= m.target) {
+      save.missions.claimed[id] = 1;
+      save.bank += m.reward;
+      ui.achToast.textContent = '🎯 ' + m.icon + ' Mission done! +✦' + m.reward;
+      ui.achToast.classList.remove('hidden');
+      clearTimeout(unlockAch._t);
+      unlockAch._t = setTimeout(() => ui.achToast.classList.add('hidden'), 3400);
+      AudioSys.fanfare();
+    }
+  }
+  persist();
+}
+function touchStreak() {
+  const today = todayKey();
+  if (save.streak.last === today) return;
+  const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  if (save.streak.last === yesterday) save.streak.count++;
+  else if (save.streak.last && save.streak.freezes > 0 && save.streak.count > 0) {
+    save.streak.freezes--; // streak freeze saves the chain
+  } else save.streak.count = 1;
+  save.streak.last = today;
+  persist();
+}
+
+// ---------------- Challenge codes (seed + target + checksum) ----------------
+function challengeCode(seed, target) {
+  const body = 'M2.' + (seed >>> 0).toString(36) + '.' + target;
+  let h = 0; for (const ch of body) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0;
+  return body + '.' + (h % 1296).toString(36);
+}
+function parseChallengeCode(code) {
+  const m = /^M2\.([0-9a-z]+)\.(\d+)\.([0-9a-z]+)$/i.exec((code || '').trim());
+  if (!m) return null;
+  const seed = parseInt(m[1], 36) >>> 0, target = parseInt(m[2], 10);
+  if (challengeCode(seed, target).toLowerCase() !== code.trim().toLowerCase()) return null;
+  return { seed, target };
+}
+
 // ---------------- Audio (procedural WebAudio) ----------------
 const AudioSys = {
   ctx: null, sfx: null, music: null, step: 0, nextNote: 0, timer: 0,
@@ -96,16 +341,16 @@ const AudioSys = {
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -18; comp.ratio.value = 6;
     comp.connect(c.destination);
-    this.sfx = c.createGain(); this.sfx.gain.value = save.muted ? 0 : 0.9; this.sfx.connect(comp);
-    this.music = c.createGain(); this.music.gain.value = save.muted ? 0 : 0.34; this.music.connect(comp);
+    this.sfx = c.createGain(); this.sfx.gain.value = save.muted ? 0 : save.settings.sfx; this.sfx.connect(comp);
+    this.music = c.createGain(); this.music.gain.value = save.muted ? 0 : save.settings.music * 0.42; this.music.connect(comp);
     this.nextNote = c.currentTime + 0.1;
     this.timer = setInterval(() => this.schedule(), 40);
   },
   setMuted(m) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.sfx.gain.linearRampToValueAtTime(m ? 0 : 0.9, t + 0.08);
-    this.music.gain.linearRampToValueAtTime(m ? 0 : 0.34, t + 0.08);
+    this.sfx.gain.linearRampToValueAtTime(m ? 0 : save.settings.sfx, t + 0.08);
+    this.music.gain.linearRampToValueAtTime(m ? 0 : save.settings.music * 0.42, t + 0.08);
   },
   tone(freq, dur, { type = 'sine', vol = 0.3, slide = 0, bus = null, when = 0 } = {}) {
     if (!this.ctx || save.muted) return;
@@ -146,11 +391,18 @@ const AudioSys = {
   cls()    { this.tone(70, 0.9, { type: 'sawtooth', vol: 0.22, slide: 260 }); this.noise(0.8, { vol: 0.16, freq: 400, slide: 900 }); },
   stamp()  { this.noise(0.15, { vol: 0.4, freq: 250 }); this.tone(392, 0.3, { type: 'square', vol: 0.14 }); this.tone(587, 0.4, { type: 'square', vol: 0.14, when: 0.09 }); },
   fanfare(){ [523, 659, 784].forEach((f, i) => this.tone(f, 0.22, { type: 'triangle', vol: 0.2, when: i * 0.09 })); },
+  ui()     { this.tone(740, 0.07, { type: 'triangle', vol: 0.14 }); },
+  buy()    { [784, 988, 1319].forEach((f, i) => this.tone(f, 0.14, { type: 'triangle', vol: 0.18, when: i * 0.06 })); },
+  fire()   { this.noise(0.22, { vol: 0.26, freq: 900, slide: 1400, q: 1.6 }); this.tone(420, 0.18, { type: 'sawtooth', vol: 0.07, slide: 300 }); },
+  shift()  { this.tone(1200, 0.28, { type: 'sine', vol: 0.2, slide: -900 }); this.noise(0.24, { vol: 0.12, freq: 2600, slide: -1600, q: 3 }); },
+  bossHit(){ this.tone(160, 0.16, { type: 'square', vol: 0.2, slide: -70 }); this.noise(0.14, { vol: 0.22, freq: 700 }); },
+  roar()   { this.tone(82, 0.8, { type: 'sawtooth', vol: 0.3, slide: 60 }); this.noise(0.7, { vol: 0.22, freq: 320, slide: -120 }); },
+  victory(){ [523,659,784,1047,784,1047].forEach((f,i)=>this.tone(f,0.24,{type:'triangle',vol:0.22,when:i*0.13})); },
   death()  { this.noise(0.8, { vol: 0.3, freq: 1800, slide: -1500 }); [440, 349, 262].forEach((f, i) => this.tone(f, 0.3, { type: 'triangle', vol: 0.18, when: 0.15 + i * 0.16 })); },
   // Music: lookahead scheduler, walking bass + swung hats + sparse lead
   schedule() {
     if (!this.ctx || G.state !== 'playing') { this.nextNote = Math.max(this.nextNote, this.ctx ? this.ctx.currentTime + 0.05 : 0); return; }
-    const bpm = 112 + Math.min(40, G.speed * 0.05);
+    const bpm = (G.boss ? 138 : 112) + Math.min(40, G.speed * 0.05) + Math.min(14, G.combo);
     const spb = 60 / bpm / 2; // eighth notes
     while (this.nextNote < this.ctx.currentTime + 0.16) {
       this.playStep(this.step, this.nextNote - this.ctx.currentTime, spb);
@@ -172,8 +424,13 @@ const AudioSys = {
       this.noiseHat(when + spb * 0.12, s16 % 4 === 3 ? 0.10 : 0.055);
     if (s16 === 4 || s16 === 12) // soft clap
       this.noiseHat(when, 0.12, 1600);
+    const intensity = G.boss ? 1 : clamp(G.combo / 12 + G.speed / 1400, 0, 1);
+    if (intensity > 0.45 && s16 % 4 === 2) // driving offbeat layer
+      this.tone(root / 2, spb * 0.9, { type: 'sawtooth', vol: 0.10, bus: this.music, when });
+    if (G.boss && s16 % 8 === 0)
+      this.tone(root * 0.75, spb * 3, { type: 'square', vol: 0.07, bus: this.music, when });
     // sparse pentatonic lead, deterministic per bar
-    if (s16 % 2 === 0 && hash2(bar * 7 + G.world * 131, s16) > 0.62) {
+    if (s16 % 2 === 0 && hash2(bar * 7 + G.world * 131, s16) > (G.boss ? 0.42 : 0.62)) {
       const note = w.mode[(hash2(s16, bar * 3) * w.mode.length) | 0];
       this.tone(root * 4 * Math.pow(2, note / 12), spb * 1.4,
         { type: 'sine', vol: 0.10, bus: this.music, when });
@@ -260,25 +517,33 @@ const G = {
   platforms: [], enemies: [], pickups: [], powers: [], portals: [],
   genX: 0, genY: 0, chunk: 0, lastSafe: { x: 120, y: 0 },
   shield: false, dragonT: 0, clsT: 0, deathCause: '', frameMs: 16, fps: 60,
+  level: null, boss: null, dim: 0, projectiles: [], fireCD: 0, heat: 0,
+  goalX: 0, challengeTarget: 0, challengeSeed: 0, iris: 0, irisCb: null,
+  dragon: { x: 60, y: 200, zapCD: 0 }, shoe: null, nextShoeAt: 520,
+  runSparks0: 0, tutorialStep: -1, bossTitle: 0, expr: 'idle', exprT: 0,
+  stats: null, victory: false,
 };
 const P = { // player
   x: 120, y: 0, px: 120, py: 0, vx: 0, vy: 0, w: 30, h: 76,
   grounded: false, coyote: 0, buffer: 0, jumpHeld: false, jumps: 0,
   dashT: 0, dashCD: 0, invuln: 0, runPhase: 0, squash: 1, squashV: 0,
-  hatTilt: 0, hatV: 0, face: 1, dead: false, crownFall: 0,
+  hatTilt: 0, hatV: 0, hatLift: 0, hatLiftV: 0, face: 1, dead: false, crownFall: 0,
+  jumpsUsed: 0, wallSlide: 0, scarf: Array.from({length:7},()=>({x:140,y:300,px:140,py:300})),
 };
 const groundY = () => VH * 0.78;
 
 // ---------------- Input (actions, latched per tick) ----------------
-const input = { left: false, right: false, jumpHeld: false, jumpPressed: false, dashPressed: false };
+const input = { left: false, right: false, jumpHeld: false, jumpPressed: false, dashPressed: false, firePressed: false, dimPressed: false, dragonPressed: false };
 const KEYMAP = {
   Space: 'jump', ArrowUp: 'jump', KeyW: 'jump',
   ShiftLeft: 'dash', ShiftRight: 'dash', KeyX: 'dash', KeyK: 'dash',
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  KeyF: 'fire', KeyJ: 'fire', KeyQ: 'dim', KeyE: 'dragon',
 };
 addEventListener('keydown', e => {
   if (e.code === 'F3') { e.preventDefault(); G.devHud = !G.devHud; return; }
   if (e.code === 'KeyM') { toggleMute(); return; }
+  if (e.code === 'KeyC') { photoSnapshot(); return; }
   if (e.code === 'KeyP' || e.code === 'Escape') {
     if (G.state === 'playing') pauseGame(); else if (G.state === 'paused') resumeGame();
     return;
@@ -292,13 +557,16 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (a === 'jump') { input.jumpHeld = true; input.jumpPressed = true; }
   else if (a === 'dash') input.dashPressed = true;
+  else if (a === 'fire') input.firePressed = true;
+  else if (a === 'dim') input.dimPressed = true;
+  else if (a === 'dragon') input.dragonPressed = true;
   else input[a] = true;
 });
 addEventListener('keyup', e => {
   const a = KEYMAP[e.code];
   if (!a) return;
   if (a === 'jump') input.jumpHeld = false;
-  else if (a !== 'dash') input[a] = false;
+  else if (a === 'left' || a === 'right') input[a] = false;
 });
 function bindTouch(el, on, off) {
   const start = e => { e.preventDefault(); AudioSys.init(); on(); };
@@ -312,6 +580,8 @@ bindTouch($('tJump'), () => { input.jumpHeld = true; input.jumpPressed = true; }
 bindTouch($('tDash'), () => input.dashPressed = true);
 bindTouch($('tLeft'), () => input.left = true, () => input.left = false);
 bindTouch($('tRight'), () => input.right = true, () => input.right = false);
+bindTouch($('tFire'), () => input.firePressed = true);
+bindTouch($('tDim'), () => input.dimPressed = true);
 canvas.addEventListener('pointerdown', e => {
   AudioSys.init();
   if (G.state === 'playing' && !IS_TOUCH) { input.jumpHeld = true; input.jumpPressed = true; }
@@ -325,33 +595,52 @@ function pollPad() {
   const ax = gp.axes[0] || 0;
   if (Math.abs(ax) > 0.2) { input.left = ax < 0; input.right = ax > 0; }
   const btn = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
-  const jump = btn(0) || btn(12), dash = btn(1) || btn(2) || btn(5);
+  const jump = btn(0) || btn(12), dash = btn(1) || btn(2) || btn(5), fire = btn(3), dim = btn(4);
   if (jump && !padPrev[0]) input.jumpPressed = true;
   if (dash && !padPrev[1]) input.dashPressed = true;
+  if (fire && !padPrev[2]) input.firePressed = true;
+  if (dim && !padPrev[3]) input.dimPressed = true;
   input.jumpHeld = input.jumpHeld || jump;
   if (!jump && padPrev[0]) input.jumpHeld = false;
-  padPrev = [jump, dash];
+  padPrev = [jump, dash, fire, dim];
 }
 
 // ---------------- World generation (seeded chunks) ----------------
-function resetRun(mode) {
+function resetRun(mode, opts = {}) {
   G.mode = mode;
-  G.seed = mode === 'daily' ? dailySeed() : (Math.random() * 0xFFFFFFFF) >>> 0;
+  G.level = mode === 'story' ? LEVELS[opts.level ?? 0] : null;
+  G.seed = mode === 'daily' ? dailySeed()
+    : mode === 'story' ? G.level.seed
+    : mode === 'challenge' ? (opts.seed >>> 0)
+    : (Math.random() * 0xFFFFFFFF) >>> 0;
+  G.challengeTarget = opts.target || 0;
+  G.challengeSeed = G.seed;
+  G.stats = buildStats();
   G.rng = mulberry32(G.seed);
   G.time = 0; G.runTime = 0; G.score = 0; G.sparks = 0;
   G.combo = 0; G.comboTimer = 0; G.bestCombo = 0;
-  G.world = 0; G.nextPortalAt = 420; G.portalFlash = 0; G.stamp = 0;
-  G.hitstop = 0; G.trauma = 0; G.speed = 330; G.dist = 0; G.fuse = 3; G.dryTime = 0;
+  G.world = G.level ? G.level.world : 0;
+  G.nextPortalAt = mode === 'story' ? 1e9 : 420;
+  G.portalFlash = 0; G.stamp = 0; G.boss = null; G.dim = 0; G.fireCD = 0; G.heat = 0;
+  G.projectiles.length = 0; G.shoe = null; G.nextShoeAt = 520; G.victory = false;
+  G.tutorialStep = -1; G.bossTitle = 0; G.expr = 'idle';
+  G.hitstop = 0; G.trauma = 0; G.speed = 330; G.dist = 0;
+  G.fuse = G.stats.fuseMax; G.dryTime = 0;
   G.platforms.length = 0; G.enemies.length = 0; G.pickups.length = 0;
   G.powers.length = 0; G.portals.length = 0;
-  G.shield = false; G.dragonT = 0; G.clsT = 0; G.deathCause = '';
+  G.shield = G.stats.startShield; G.dragonT = G.stats.dragonBond ? 1e9 : 0; G.clsT = 0; G.deathCause = '';
   particles.forEach(p => p.on = false); ghosts.forEach(g => g.on = false);
   floaters.forEach(f => f.on = false);
   const gy = groundY();
   P.x = 140; P.y = gy - P.h; P.px = P.x; P.py = P.y; P.vx = 0; P.vy = 0;
   P.grounded = true; P.dashT = 0; P.dashCD = 0; P.invuln = 0; P.dead = false; P.crownFall = 0;
   G.camX = 0; G.camY = 0;
-  G.platforms.push({ x: -200, y: gy, w: 1100, h: 260, kind: 'ground' });
+  G.platforms.push({ x: -200, y: gy, w: 1100, h: 260, kind: 'ground', dim: 0 });
+  G.goalX = G.level ? G.level.goal * 50 : 0;
+  if (G.level && !G.level.boss)
+    G.portals.push({ x: G.goalX, y: gy - 150, t: 0, goal: true });
+  G.dragon.x = 70; G.dragon.y = gy - 170; G.dragon.zapCD = 0;
+  P.scarf.forEach(n => { n.x = n.px = 140; n.y = n.py = gy - 60; });
   G.lastSafe = { x: 140, y: gy - P.h };
   G.genX = 900; G.genY = gy; G.chunk = 0;
   while (G.genX < 2600) genChunk();
@@ -359,26 +648,37 @@ function resetRun(mode) {
 }
 function genChunk() {
   const r = G.rng, gy = groundY();
-  const diff = clamp(G.dist / 1400, 0, 1); // difficulty ramp
-  const gap = 80 + r() * (95 + diff * 115);
+  if (G.level && G.genX > G.goalX + 2400) { // arena / goal apron: flat safe ground
+    G.platforms.push({ x: G.genX, y: gy, w: 900, h: 300, kind: 'ground', dim: 0 });
+    G.genX += 900; G.genY = gy; G.chunk++; return;
+  }
+  const pat = G.level ? G.level.pattern[G.chunk % G.level.pattern.length] : '';
+  const diff = G.level ? clamp(0.15 + G.level.i * 0.055, 0, 1) : clamp(G.dist / 1400, 0, 1);
+  let gap = 80 + r() * (95 + diff * 115);
+  if (pat === 'a') gap *= 0.72; if (pat === 'd') gap *= 1.22;
   const w = 260 + r() * 520;
   const dy = (r() - 0.52) * 190;
   const y = clamp(G.genY + dy, VH * 0.34, gy + 30);
   const x = G.genX + gap;
   const kind = r() < 0.22 ? 'float' : 'ground';
-  const plat = { x, y, w, h: kind === 'float' ? 34 : 300, kind };
+  const plat = { x, y, w, h: kind === 'float' ? 34 : 300, kind, dim: 0 };
   G.platforms.push(plat);
   // occasional upper one-way ledge
   if (r() < 0.45) {
     const lx = x + 40 + r() * Math.max(60, w - 220);
-    G.platforms.push({ x: lx, y: y - 150 - r() * 60, w: 150 + r() * 160, h: 22, kind: 'ledge' });
+    const dimLedge = (G.level && G.level.i >= 1 && r() < 0.55) || r() < 0.14;
+    G.platforms.push({ x: lx, y: y - 150 - r() * 60, w: 150 + r() * 160, h: 22, kind: 'ledge',
+      dim: dimLedge ? (r() < 0.5 ? 1 : 2) : 0 });
     sparkArc(lx + 20, y - 195, 5);
   }
   // spark patterns: line / arc over gap / ring
-  const pat = r();
-  if (pat < 0.4) sparkArc(G.genX + gap * 0.15, Math.min(G.genY, y) - 130, 6);
-  else if (pat < 0.75) { for (let i = 0; i < 5; i++) addSpark(x + 50 + i * 46, y - 64); }
+  const sparkPat = r();
+  if (sparkPat < 0.4) sparkArc(G.genX + gap * 0.15, Math.min(G.genY, y) - 130, 6);
+  else if (sparkPat < 0.75) { for (let i = 0; i < 5; i++) addSpark(x + 50 + i * 46, y - 64); }
   else { for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; addSpark(x + w / 2 + Math.cos(a) * 62, y - 150 + Math.sin(a) * 62); } }
+  if (pat === 'c' && r() < 0.8) // wall for wall-slide / wall-jump sections
+    G.platforms.push({ x: x + w - 26, y: y - 230, w: 26, h: 230, kind: 'wall', dim: 0 });
+  if (pat === 'b') sparkArc(x + 30, y - 240, 7); // high reward line
   // enemies
   const roll = r();
   if (G.chunk > 2 && roll < 0.34 + diff * 0.25) {
@@ -388,6 +688,7 @@ function genChunk() {
       y: type === 'hand' ? y - 190 - r() * 70 : y - (type === 'bucket' ? 46 : 52),
       baseY: 0, vx: type === 'bot' ? -(30 + r() * 50 + diff * 60) : 0,
       t: r() * TAU, dead: false, platY: y,
+      dim: (G.level && G.level.i >= 4 && r() < 0.3) ? (r() < 0.5 ? 1 : 2) : 0,
     });
     const e = G.enemies[G.enemies.length - 1]; e.baseY = e.y;
   }
@@ -409,6 +710,7 @@ function cullWorld() {
   G.platforms = G.platforms.filter(p => p.x + p.w > left);
   G.enemies = G.enemies.filter(e => !e.dead && e.x > left);
   G.pickups = G.pickups.filter(s => !s.taken && s.x > left);
+  G.projectiles = G.projectiles.filter(pr => pr.on && pr.x > left && pr.x < G.camX + VW + 700);
   G.powers = G.powers.filter(p => !p.taken && p.x > left);
   G.portals = G.portals.filter(p => p.x > left);
   while (G.genX < G.camX + VW + 1600) genChunk();
@@ -424,6 +726,13 @@ const ACH = {
   portal3: ['🌀 World Hopper', 'Cross 3 portals in one run'],
   daily: ['📅 Daily Striker', 'Play the Daily Fuse'],
   ash50: ['🌋 Ash to Ash', 'Burn out 50 times'],
+  boss1: ['👑 King Slayer', 'Defeat your first guardian'],
+  allBoss: ['🤖✋ Collector Collected', 'Defeat all 5 guardians'],
+  story15: ['⭐ Spark Restored', 'Clear the whole Adventure'],
+  srank: ['🏅 S-Rank', 'Earn ★★★ on any level'],
+  shopper: ['🛒 Matchbox Regular', 'Buy your first upgrade'],
+  fashion: ['👗 Fashionably Late', 'Own every skin'],
+  streak7: ['📅 Week of Flame', '7-day streak'],
 };
 let portalsCrossed = 0;
 function unlockAch(id) {
@@ -458,7 +767,7 @@ function tick(dt) {
 
   // dash
   if (input.dashPressed && P.dashCD <= 0 && P.dashT <= 0) {
-    P.dashT = TUNE.dashTime; P.dashCD = TUNE.dashCD;
+    P.dashT = TUNE.dashTime; P.dashCD = G.stats ? G.stats.dashCD : TUNE.dashCD;
     P.vy = Math.min(P.vy, -60);
     AudioSys.dash();
     burst(P.x, P.y + 40, 14, skinById(save.skin).trail, 220, 0.4, 5, 0);
@@ -476,16 +785,51 @@ function tick(dt) {
 
   // jump (buffered + coyote + variable height + apex hang)
   const wasGrounded = P.grounded;
+  if (P.grounded) P.jumpsUsed = 0;
   if (P.buffer > 0 && (P.grounded || P.coyote > 0)) {
-    P.vy = TUNE.jumpV; P.grounded = false; P.coyote = 0; P.buffer = 0;
-    P.squashV = 7; AudioSys.jump();
+    P.vy = TUNE.jumpV; P.grounded = false; P.coyote = 0; P.buffer = 0; P.jumpsUsed = 1;
+    P.squashV = 7; P.hatLiftV = -6; AudioSys.jump();
     burst(P.x + 15, P.y + P.h, 8, '#f3e5c3', 140, 0.4, 4, 300);
+  } else if (P.buffer > 0 && P.wallSlide > 0) {
+    P.vy = TUNE.jumpV * 0.94; P.vx = -260; P.buffer = 0; P.wallSlide = 0; P.jumpsUsed = 1;
+    P.squashV = 7; AudioSys.jump();
+    floatText(P.x + 15, P.y - 24, 'WALL JUMP!', '#f7f4ea', 17);
+    burst(P.x + P.w, P.y + 40, 10, '#f3e5c3', 160, 0.4, 4, 200);
+  } else if (P.buffer > 0 && !P.grounded && G.stats && G.stats.doubleJump && P.jumpsUsed < 2) {
+    P.vy = TUNE.jumpV * 0.88; P.buffer = 0; P.jumpsUsed = 2;
+    P.squashV = 8; P.hatLiftV = -8; AudioSys.jump(); AudioSys.dash();
+    burst(P.x + 15, P.y + P.h, 16, skinById(save.skin).flame, 220, 0.5, 5, 120);
+    floatText(P.x + 15, P.y - 24, '🪽 DOUBLE!', '#ffd23e', 17);
   }
+  // fireball (F): costs a sliver of fuse, cooldown from shop
+  G.fireCD = Math.max(0, G.fireCD - dt);
+  if (input.firePressed && G.fireCD <= 0 && G.fuse > 0.35) {
+    G.fireCD = G.stats.fireCD;
+    G.fuse = Math.max(0.3, G.fuse - 0.10);
+    save.stats.fireballs++; bumpMission('fire');
+    G.projectiles.push({ on:true, hostile:false, x:P.x+P.w+8, y:P.y+26, vx:820, vy:-40,
+      r:15, dmg:G.stats.fireDmg, t:0, kind:'fire' });
+    AudioSys.fire(); setExpr('ignite', 0.35);
+    burst(P.x + P.w + 10, P.y + 26, 10, '#ff7a3c', 200, 0.35, 5, 0);
+  }
+  // dimension shift (Q): Present <-> Echo platforms & enemies
+  if (input.dimPressed) {
+    G.dim = G.dim ? 0 : 1;
+    save.stats.shifts++;
+    AudioSys.shift(); setExpr('focus', 0.4);
+    G.portalFlash = Math.max(G.portalFlash, REDUCED ? 0.08 : 0.22);
+    burst(P.x + 15, P.y + 38, 26, G.dim ? '#00f0ff' : '#ffd23e', 300, 0.55, 5, 60);
+    floatText(P.x + 15, P.y - 34, G.dim ? '◐ ECHO' : '◑ PRESENT', G.dim ? '#00f0ff' : '#ffd23e', 19);
+    ui.dimBadge.classList.toggle('hidden', !G.dim);
+  }
+  // dragon command (E): zap nearest
+  if (input.dragonPressed) dragonZap(true);
   let grav = TUNE.gravity;
   if (P.vy > 0) grav *= TUNE.fallMul;
   else if (!input.jumpHeld && P.dashT <= 0) grav *= TUNE.cutMul;
   if (Math.abs(P.vy) < 90 && !P.grounded) grav *= 0.55; // apex hang
   if (P.dashT > 0) grav *= 0.25;
+  if (P.wallSlide > 0 && P.vy > 150) P.vy = 150; // wall slide friction
   P.vy = Math.min(TUNE.maxFall, P.vy + grav * dt);
 
   // integrate + per-axis AABB (one-way ledges, forgiving hitbox)
@@ -493,7 +837,19 @@ function tick(dt) {
   P.y += P.vy * dt;
   P.grounded = false;
   const feetPrev = P.py + P.h;
+  P.wallSlide = Math.max(0, P.wallSlide - dt);
   for (const pl of G.platforms) {
+    if (pl.dim && pl.dim !== G.dim + 1) continue; // other dimension: intangible
+    if (pl.kind === 'wall') {
+      const overlapY = P.y + P.h > pl.y + 10 && P.y < pl.y + pl.h;
+      if (overlapY && P.x + P.w > pl.x && P.x < pl.x + pl.w) {
+        if (!P.grounded && P.vx > 0) {
+          P.x = pl.x - P.w; P.wallSlide = 0.16;
+          if (Math.random() < dt * 18) spawnP(pl.x, P.y + 50, -60, 120, 0.35, 3.4, '#f3e5c3', 300);
+        } else if (P.grounded) { P.x = pl.x - P.w; }
+      }
+      continue;
+    }
     if (P.x + P.w < pl.x || P.x > pl.x + pl.w) continue;
     const feet = P.y + P.h;
     if (P.vy >= 0 && feetPrev <= pl.y + 14 && feet >= pl.y) {
@@ -518,6 +874,10 @@ function tick(dt) {
   const hatTarget = clamp(-P.vx * 0.00035 - P.vy * 0.00012, -0.5, 0.35);
   P.hatV += ((hatTarget - P.hatTilt) * 120 - P.hatV * 9) * dt;
   P.hatTilt += P.hatV * dt;
+  P.hatLiftV += ((0 - P.hatLift) * 160 - P.hatLiftV * 10) * dt;
+  P.hatLift = clamp(P.hatLift + P.hatLiftV * dt, -16, 10);
+  if (G.exprT > 0) { G.exprT -= dt; if (G.exprT <= 0) G.expr = 'idle'; }
+  updateScarf(dt);
 
   // distance / score / portals
   G.dist = Math.max(G.dist, P.x / 50);
@@ -526,8 +886,17 @@ function tick(dt) {
     G.portals.push({ x: P.x + VW * 0.85, y: groundY() - 150, t: 0 });
     G.nextPortalAt += 420;
   }
+  if (G.level && G.level.boss && !G.boss && G.dist >= G.level.goal) spawnBoss();
+  if (!G.level && G.dist >= G.nextShoeAt && !G.shoe) {
+    G.shoe = { x: P.x + VW * 0.72, y: -260, state: 'warn', t: 0 };
+    G.nextShoeAt += 520 + G.rng() * 380;
+    floatText(P.x + VW * 0.4, P.y - 130, '👞⚠️ SOLE SURVIVOR!', '#ffb02e', 24);
+    AudioSys.roar();
+  }
+  updateTutorial();
   for (const po of G.portals) {
     po.t += dt;
+    if (po.goal && !po.crossed && P.x + P.w > po.x) { po.crossed = true; levelClear(); return; }
     if (!po.crossed && P.x + P.w > po.x && P.x < po.x + 30) {
       po.crossed = true; portalsCrossed++;
       G.world = (G.world + 1) % WORLDS.length;
@@ -536,6 +905,7 @@ function tick(dt) {
       burst(P.x + 15, P.y + 38, 42, WORLDS[G.world].accent, 380, 0.8, 5, 120);
       showWorldToast();
       if (portalsCrossed >= 3) unlockAch('portal3');
+      save.stats.portals++; bumpMission('portal');
       addScore(250, P.x, P.y - 30, 'PORTAL +250');
     }
   }
@@ -561,7 +931,7 @@ function tick(dt) {
   updateHud();
   consumePresses();
 }
-function consumePresses() { input.jumpPressed = false; input.dashPressed = false; }
+function consumePresses() { input.jumpPressed = false; input.dashPressed = false; input.firePressed = false; input.dimPressed = false; input.dragonPressed = false; }
 
 function addScore(base, x, y, label) {
   const mult = 1 + Math.min(G.combo, 20) * 0.25;
@@ -580,6 +950,7 @@ function bumpCombo(x, y) {
     burst(x, y, 20, '#ffb02e', 320, 0.8, 5, 600);
   }
   if (G.combo >= 15) unlockAch('combo15');
+  bumpMission('combo', G.combo, true);
   ui.combo.classList.remove('hidden');
   ui.combo.textContent = '🔥 COMBO ×' + G.combo;
   ui.combo.style.animation = 'none'; void ui.combo.offsetWidth; ui.combo.style.animation = '';
@@ -592,9 +963,10 @@ function updateEntities(dt) {
     if (s.taken) continue;
     s.t += dt * 4;
     const dx = cx - s.x, dy = cy - s.y, d2 = dx * dx + dy * dy;
-    if (G.dragonT > 0 && d2 < 340 * 340) { s.x += dx * dt * 6; s.y += dy * dt * 6; }
+    const magR = Math.max(G.dragonT > 0 ? 340 : 0, G.stats ? G.stats.magnetR : 90);
+    if (d2 < magR * magR) { s.x += dx * dt * 6; s.y += dy * dt * 6; }
     if (d2 < 52 * 52) {
-      s.taken = true; G.sparks++;
+      s.taken = true; G.sparks++; save.stats.sparks++; bumpMission('sparks');
       bumpCombo(s.x, s.y);
       addScore(25, s.x, s.y - 18, '+25 ✦');
       AudioSys.spark(G.combo);
@@ -618,6 +990,7 @@ function updateEntities(dt) {
   // enemies
   for (const e of G.enemies) {
     if (e.dead) continue;
+    if (e.dim && e.dim !== G.dim + 1) continue; // echo enemy: intangible here
     e.t += dt;
     if (e.type === 'bot') e.x += e.vx * dt;
     if (e.type === 'hand') {
@@ -639,8 +1012,17 @@ function updateEntities(dt) {
       if (e.type === 'bucket') { e.dead = true; burst(e.x + 26, e.y + 20, 30, '#4db8ff', 320, 0.7, 5, 700); }
     }
   }
-  // dragon buddy zaps nearest enemy
-  if (G.dragonT > 0 && Math.random() < dt * 1.6) {
+  updateProjectiles(dt);
+  updateBoss(dt);
+  updateShoe(dt);
+  // dragon buddy follows with lag, auto-zaps, E commands a zap
+  if (G.dragonT > 0) {
+    const tx = P.x - 58, ty = P.y - 34 + Math.sin(G.time * 3.2) * 8;
+    G.dragon.x += (tx - G.dragon.x) * Math.min(1, dt * 5);
+    G.dragon.y += (ty - G.dragon.y) * Math.min(1, dt * 5);
+    G.dragon.zapCD = Math.max(0, G.dragon.zapCD - dt);
+  }
+  if (G.dragonT > 0 && Math.random() < dt * 1.1) {
     let best = null, bd = 460;
     for (const e of G.enemies) {
       if (e.dead) continue;
@@ -653,6 +1035,8 @@ function updateEntities(dt) {
       killEnemy(best, true);
     }
   }
+  // fuse slowly rekindles toward the next whole segment
+  if (G.fuse < G.stats.fuseMax) G.fuse = Math.min(G.stats.fuseMax, G.fuse + dt * 0.012);
   // ambient flame particles
   if (Math.random() < dt * 22)
     spawnP(cx + (Math.random() - 0.5) * 10, P.y - 6, -P.vx * 0.12, -70 - Math.random() * 60, 0.4, 4, skinById(save.skin).flame, -260);
@@ -661,6 +1045,7 @@ function updateEntities(dt) {
 }
 function killEnemy(e, smashed) {
   e.dead = true;
+  save.stats.stomps++; bumpMission('stomp');
   bumpCombo(e.x + 26, e.y);
   addScore(smashed ? 60 : 80, e.x + 26, e.y - 16, smashed ? 'SMASH +60' : 'STOMP +80');
   AudioSys.stomp();
@@ -688,17 +1073,17 @@ function hurt(cause) {
     updateHud(true);
     return;
   }
-  G.fuse--; G.dryTime = 0; G.combo = 0;
+  G.fuse -= 1; G.dryTime = 0; G.combo = 0; setExpr('panic', 0.8); P.hatLiftV = -10;
   AudioSys.hurt();
   G.trauma = Math.min(1, G.trauma + 0.65);
   G.hitstop = REDUCED ? 0 : 0.07;
   burst(P.x + 15, P.y + 38, 30, cause === 'soak' ? '#4db8ff' : '#ff5a2e', 360, 0.7, 5, 600);
-  if (G.fuse <= 0) { gameOver(cause); return; }
+  if (G.fuse <= 0.01) { gameOver(cause); return; }
   P.invuln = 1.8;
   if (cause === 'fall') {
     P.x = G.lastSafe.x; P.y = G.lastSafe.y - 10; P.vy = -420; P.vx = G.speed;
     G.camX = P.x - VW * 0.34;
-    floatText(P.x + 15, P.y - 30, '🔥 ' + G.fuse + ' fuse left!', '#ffb02e', 22);
+    floatText(P.x + 15, P.y - 30, '🔥 ' + Math.ceil(G.fuse) + ' fuse left!', '#ffb02e', 22);
   } else {
     P.vy = -560;
     floatText(P.x + 15, P.y - 30, cause === 'soak' ? '💧 SOAKED!' : '💥 OUCH!', '#ffb02e', 23);
@@ -714,6 +1099,307 @@ function updateFx(dt) {
   }
   for (const f of floaters) if (f.on) { f.life -= dt; f.y -= 46 * dt; if (f.life <= 0) f.on = false; }
   for (const g of ghosts) if (g.on) { g.life -= dt; if (g.life <= 0) g.on = false; }
+}
+
+
+// ---------------- V2 systems: expressions, scarf, dragon, projectiles ----------------
+function setExpr(name, dur = 0.6) { G.expr = name; G.exprT = dur; }
+function updateScarf(dt) {
+  // 7-node verlet scarf trailing from Matchy's neck
+  const n = P.scarf;
+  n[0].x = P.x + 8; n[0].y = P.y + 24;
+  for (let i = 1; i < n.length; i++) {
+    const node = n[i];
+    const vx = (node.x - node.px) * 0.92, vy = (node.y - node.py) * 0.92;
+    node.px = node.x; node.py = node.y;
+    node.x += vx - P.vx * dt * 0.55;
+    node.y += vy + 900 * dt * dt + Math.sin(G.time * 9 + i) * 14 * dt;
+  }
+  for (let k = 0; k < 2; k++) for (let i = 1; i < n.length; i++) {
+    const a = n[i - 1], b = n[i];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const d = Math.hypot(dx, dy) || 1, diff = (d - 13) / d;
+    b.x -= dx * diff; b.y -= dy * diff;
+  }
+}
+function dragonZap(manual) {
+  if (G.dragonT <= 0) { if (manual) floatText(P.x + 15, P.y - 30, '🐲 find a dragon egg!', '#d8b0ff', 16); return false; }
+  if (G.dragon.zapCD > 0) return false;
+  let best = null, bd = 560;
+  for (const e of G.enemies) {
+    if (e.dead || (e.dim && e.dim !== G.dim + 1)) continue;
+    const d = Math.abs(e.x - P.x);
+    if (d < bd) { bd = d; best = e; }
+  }
+  if (G.boss && Math.abs(G.boss.x - P.x) < bd) best = G.boss;
+  if (!best) return false;
+  G.dragon.zapCD = manual ? 1.6 : 2.6;
+  const bx = best === G.boss ? best.x : best.x + 26;
+  const by = best === G.boss ? best.y : best.y + 26;
+  // lightning polyline particles
+  for (let i = 0; i <= 8; i++) {
+    const f = i / 8;
+    spawnP(lerp(G.dragon.x + 26, bx, f), lerp(G.dragon.y, by, f) + (Math.random() - 0.5) * 26,
+      0, 0, 0.22, 4.4, '#c77dff', 0);
+  }
+  burst(bx, by, 20, '#b06bff', 300, 0.5, 5, 200);
+  floatText(bx, by - 30, '🐲 ZAP!', '#d8b0ff', 18);
+  AudioSys.shift();
+  if (best === G.boss) damageBoss(1);
+  else killEnemy(best, true);
+  return true;
+}
+function updateProjectiles(dt) {
+  for (const pr of G.projectiles) {
+    if (!pr.on) continue;
+    pr.t += dt;
+    pr.vy += (pr.kind === 'bucket' || pr.kind === 'block' ? 1500 : 260) * dt;
+    pr.x += pr.vx * dt; pr.y += pr.vy * dt;
+    if (pr.t > 3 || pr.y > VH + 240) { pr.on = false; continue; }
+    if (Math.random() < dt * 30)
+      spawnP(pr.x, pr.y, -pr.vx * 0.15, (Math.random() - 0.5) * 60, 0.32, 4,
+        pr.hostile ? '#4db8ff' : '#ffb02e', -120);
+    if (pr.hostile) {
+      const dx = P.x + 15 - pr.x, dy = P.y + 38 - pr.y;
+      if (dx * dx + dy * dy < (pr.r + 24) ** 2 && P.invuln <= 0) {
+        pr.on = false;
+        hurt(pr.kind === 'bucket' ? 'soak' : 'bot');
+      }
+      continue;
+    }
+    // friendly fireball vs enemies / boss
+    if (G.boss && Math.abs(pr.x - G.boss.x) < 86 && Math.abs(pr.y - G.boss.y) < 96) {
+      pr.on = false; damageBoss(pr.dmg); continue;
+    }
+    for (const e of G.enemies) {
+      if (e.dead || (e.dim && e.dim !== G.dim + 1)) continue;
+      if (Math.abs(pr.x - (e.x + 26)) < 44 && Math.abs(pr.y - (e.y + 26)) < 48) {
+        pr.on = false;
+        burst(pr.x, pr.y, 22, '#ff7a3c', 320, 0.55, 5, 300);
+        killEnemy(e, true);
+        break;
+      }
+    }
+  }
+}
+
+// ---------------- Bosses (FSM: intro -> attacks -> enrage) ----------------
+function spawnBoss() {
+  const def = BOSSES[G.level.world];
+  G.boss = {
+    id: def.id, name: def.name, reward: def.reward,
+    x: P.x + VW * 0.78, y: groundY() - 150, baseY: groundY() - 150,
+    hp: def.hp, max: def.hp, t: 0, attackT: 1.6, flash: 0, phase: 1,
+    telegraph: 0, swoop: 0, dead: false,
+  };
+  G.bossTitle = 1.6;
+  ui.bossName.textContent = def.name;
+  ui.bossBar.classList.remove('hidden');
+  updateBossBar();
+  AudioSys.roar();
+  G.trauma = Math.min(1, G.trauma + 0.5);
+  floatText(P.x + VW * 0.4, P.y - 150, '⚔️ ' + def.name, '#ffb02e', 26);
+}
+function updateBossBar() {
+  if (!G.boss) return;
+  ui.bossFill.style.width = clamp(G.boss.hp / G.boss.max * 100, 0, 100) + '%';
+}
+function damageBoss(dmg) {
+  const b = G.boss;
+  if (!b || b.dead) return;
+  b.hp -= dmg; b.flash = 0.14;
+  AudioSys.bossHit();
+  G.hitstop = REDUCED ? 0 : Math.max(G.hitstop, 0.04);
+  burst(b.x, b.y, 18, '#ffb02e', 340, 0.55, 5, 400);
+  bumpCombo(b.x, b.y - 60);
+  addScore(40 * dmg, b.x, b.y - 80, '+' + 40 * dmg);
+  if (b.hp <= b.max * 0.35 && b.phase === 1) {
+    b.phase = 2;
+    floatText(b.x, b.y - 120, '💢 ENRAGED!', '#e62e2d', 26);
+    AudioSys.roar();
+    G.trauma = Math.min(1, G.trauma + 0.5);
+  }
+  updateBossBar();
+  if (b.hp <= 0) bossDefeated();
+}
+function bossDefeated() {
+  const b = G.boss;
+  b.dead = true;
+  save.stats.bosses++;
+  unlockAch('boss1');
+  if (save.stats.bosses >= 5) unlockAch('allBoss');
+  burst(b.x, b.y, 90, '#ffd23e', 560, 1.2, 6, 600);
+  burst(b.x, b.y, 50, '#e62e2d', 420, 1, 5, 500);
+  G.stamp = 1.15; G.trauma = 1;
+  AudioSys.victory();
+  ui.bossBar.classList.add('hidden');
+  addScore(1000, b.x, b.y - 60, 'GUARDIAN DOWN +1000');
+  setTimeout(() => { if (G.state === 'playing') levelClear(true); }, REDUCED ? 200 : 1100);
+}
+function bossAttack(b) {
+  const gy = groundY();
+  const kind = b.id;
+  if (kind === 'king' || kind === 'djinn') { // lobbed buckets
+    const n = b.phase === 2 ? 3 : 2;
+    for (let i = 0; i < n; i++)
+      G.projectiles.push({ on:true, hostile:true, kind:'bucket',
+        x:b.x - 40, y:b.y - 30, vx:-260 - i * 130 - Math.random() * 60,
+        vy:-620 - Math.random() * 160, r:20, dmg:1, t:0 });
+    AudioSys.dash();
+  } else if (kind === 'titan') { // falling blocks, telegraphed by shadow in render
+    const n = b.phase === 2 ? 3 : 2;
+    for (let i = 0; i < n; i++)
+      G.projectiles.push({ on:true, hostile:true, kind:'block',
+        x:P.x + 120 + i * 190 + Math.random() * 80, y:-70 - i * 90,
+        vx:0, vy:60, r:26, dmg:1, t:0 });
+    AudioSys.roar();
+  } else if (kind === 'conductor') { // summon bots + bolt
+    G.enemies.push({ type:'bot', x:b.x - 90, y:gy - 52, baseY:gy - 52,
+      vx:-(120 + Math.random() * 70), t:0, dead:false, platY:gy, dim:0 });
+    G.projectiles.push({ on:true, hostile:true, kind:'bolt',
+      x:b.x - 50, y:b.y, vx:-620, vy:60, r:16, dmg:1, t:0 });
+    AudioSys.shift();
+  } else { // Collector hand: swoop grab
+    b.swoop = 1;
+    AudioSys.roar();
+  }
+  if (b.phase === 2 && Math.random() < 0.5) // enrage: shockwave bot
+    G.enemies.push({ type:'bucket', x:b.x - 160, y:gy - 46, baseY:gy - 46,
+      vx:0, t:0, dead:false, platY:gy, dim:0 });
+}
+function updateBoss(dt) {
+  const b = G.boss;
+  if (!b || b.dead) return;
+  b.t += dt;
+  b.flash = Math.max(0, b.flash - dt);
+  G.bossTitle = Math.max(0, G.bossTitle - dt);
+  const gy = groundY();
+  // hover ahead of the player, bobbing; swoop dips low (stompable)
+  const targetX = P.x + VW * 0.66 + Math.sin(b.t * 0.8) * 70;
+  b.x += (targetX - b.x) * Math.min(1, dt * 2.2);
+  if (b.swoop > 0) {
+    b.swoop -= dt * 0.85;
+    const f = Math.sin(clamp(1 - b.swoop, 0, 1) * Math.PI);
+    b.y = lerp(b.baseY, gy - 58, f);
+    b.x += (P.x + 130 - b.x) * Math.min(1, dt * 3.2) * f;
+  } else {
+    b.y = b.baseY + Math.sin(b.t * 2.2) * 30;
+  }
+  b.attackT -= dt;
+  b.telegraph = b.attackT < 0.55 ? 1 - b.attackT / 0.55 : 0;
+  if (b.attackT <= 0) {
+    bossAttack(b);
+    b.attackT = (b.phase === 2 ? 1.55 : 2.3) + Math.random() * 0.7;
+  }
+  // contact: stomp when low, else hurt
+  const dx = Math.abs(P.x + 15 - b.x), dy = P.y + P.h - (b.y - 70);
+  if (dx < 78 && P.y + P.h > b.y - 78 && P.y < b.y + 78) {
+    if (P.vy > 200 && dy < 44) {
+      damageBoss(2);
+      P.vy = input.jumpHeld ? -1020 : -680;
+      P.squashV = 8;
+    } else if (P.invuln <= 0 && G.clsT <= 0) {
+      hurt(b.id === 'hand' ? 'grab' : 'bot');
+    } else if (G.clsT > 0) {
+      damageBoss(1); P.invuln = Math.max(P.invuln, 0.5);
+    }
+  }
+}
+
+// ---------------- Giant Shoe event (endless) ----------------
+function updateShoe(dt) {
+  const sh = G.shoe;
+  if (!sh) return;
+  sh.t += dt;
+  if (sh.state === 'warn') {
+    sh.x = Math.max(sh.x, P.x + VW * 0.55);
+    if (sh.t > 1.05) { sh.state = 'slam'; sh.t = 0; }
+  } else if (sh.state === 'slam') {
+    sh.y += 2600 * dt;
+    const floor = groundY() - 46;
+    if (sh.y >= floor) {
+      sh.y = floor; sh.state = 'rest'; sh.t = 0;
+      G.trauma = 1; G.hitstop = REDUCED ? 0 : 0.08;
+      AudioSys.stomp(); AudioSys.roar();
+      burst(sh.x + 90, floor + 40, 44, '#e8dcc0', 460, 0.8, 6, 700);
+      if (Math.abs(P.x + 15 - (sh.x + 90)) < 105 && P.grounded) hurt('bot');
+      else if (Math.abs(P.x + 15 - (sh.x + 90)) < 190) {
+        addScore(150, sh.x + 90, floor - 90, '👞 SOLE SURVIVOR +150');
+        bumpCombo(sh.x + 90, floor - 60);
+      }
+    }
+  } else if (sh.state === 'rest') {
+    if (sh.t > 0.85) { sh.state = 'rise'; sh.t = 0; }
+  } else {
+    sh.y -= 900 * dt;
+    if (sh.y < -320) G.shoe = null;
+  }
+}
+
+// ---------------- Tutorial prompts (story level 1-1) ----------------
+const TUTORIAL = [
+  [0,   '🏃 You run on your own — A/D sets the pace'],
+  [26,  '⬆ SPACE to jump (hold = higher)'],
+  [62,  '💨 SHIFT to flame-dash through bots'],
+  [98,  '☄️ F shoots a fireball — it costs a little fuse'],
+  [134, '👟 Stomp bots · dodge water buckets!'],
+  [176, '◐ Q shifts dimension: echo platforms turn solid'],
+  [224, '🐲 E commands your dragon · reach the portal!'],
+];
+function updateTutorial() {
+  if (!G.level || G.level.i !== 0) { ui.tutorial.classList.add('hidden'); return; }
+  let step = -1;
+  for (let i = 0; i < TUTORIAL.length; i++) if (G.dist >= TUTORIAL[i][0]) step = i;
+  if (step !== G.tutorialStep && step >= 0) {
+    G.tutorialStep = step;
+    ui.tutorial.textContent = TUTORIAL[step][1];
+    ui.tutorial.classList.remove('hidden');
+  }
+  if (G.dist > 300) ui.tutorial.classList.add('hidden');
+}
+
+// ---------------- Level clear / stars / S-rank ----------------
+function levelClear(fromBoss = false) {
+  if (G.state !== 'playing' || !G.level) return;
+  const lvl = G.level;
+  G.victory = true;
+  AudioSys.victory();
+  burst(P.x + 15, P.y, 70, '#ffd23e', 520, 1.1, 6, 550);
+  // stars: clear / spark haul / fast-or-untouched
+  let stars = 1;
+  if (G.sparks >= 26) stars++;
+  if (G.runTime <= lvl.par || G.fuse >= G.stats.fuseMax - 0.01) stars++;
+  const prev = levelStars(lvl.i);
+  if (stars > prev) save.stars[lvl.i] = stars;
+  if (stars === 3) unlockAch('srank');
+  save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length - 1, lvl.i + 1));
+  save.stats.levels++;
+  bumpMission('level');
+  bumpMission('dist', Math.floor(G.dist));
+  if (lvl.i === LEVELS.length - 1) unlockAch('story15');
+  const reward = (fromBoss && G.boss ? G.boss.reward : 120 + lvl.i * 25) + stars * 40;
+  save.bank += G.sparks + reward;
+  save.runs++;
+  touchStreak();
+  persist(); persistNow();
+  G.state = 'over';
+  const total = G.score + Math.floor(G.dist) * 2;
+  $('deathStamp').textContent = fromBoss ? 'GUARDIAN DOWN' : 'LEVEL CLEAR';
+  $('deathTitle').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars) + (stars === 3 ? ' S-RANK!' : '');
+  $('deathText').textContent = t('levelClear') + ' +' + reward + ' ✦ bonus' +
+    (lvl.i === LEVELS.length - 1 ? ' — The Original Spark is yours. THE END… for now. 🔥' : '');
+  $('finalStats').innerHTML =
+    '<div><b>' + total.toLocaleString() + '</b><span>SCORE</span></div>' +
+    '<div><b>' + G.runTime.toFixed(0) + 's</b><span>TIME</span></div>' +
+    '<div><b>✦ ' + G.sparks + '</b><span>SPARKS</span></div>' +
+    '<div><b>×' + G.bestCombo + '</b><span>BEST COMBO</span></div>';
+  $('newBest').classList.add('hidden');
+  $('levelResult').textContent = '★ ' + totalStars() + ' / 45 · ✦ ' + save.bank + ' banked';
+  $('nextLevelBtn').classList.toggle('hidden', lvl.i >= LEVELS.length - 1);
+  ui.bossBar.classList.add('hidden');
+  ui.tutorial.classList.add('hidden');
+  setTimeout(() => { if (G.state === 'over') showPanel('over'); }, REDUCED ? 60 : 650);
+  showPanel('none'); ui.hud.classList.add('hidden'); ui.touch.classList.add('hidden');
 }
 
 // ---------------- Rendering ----------------
@@ -785,6 +1471,119 @@ function drawBackground(alpha) {
       ctx.fillStyle = '#58b368'; ctx.fillRect(x + 92, base - 182, 72, 30);
     }
   }
+  // ---- landmarks (parallax 0.3) ----
+  const lmOff = (G.camX * 0.3 * par) % 1500;
+  for (let i = -1; i < VW / 1500 + 2; i++) {
+    const x = i * 1500 - lmOff + 620, base = VH * 0.86;
+    if (G.world === 3) { // Azadi Tower silhouette
+      ctx.fillStyle = 'rgba(13,60,70,.92)';
+      ctx.beginPath();
+      ctx.moveTo(x - 95, base); ctx.quadraticCurveTo(x - 38, base - 215, x - 26, base - 300);
+      ctx.lineTo(x + 26, base - 300); ctx.quadraticCurveTo(x + 38, base - 215, x + 95, base);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath(); // arch cutout
+      ctx.moveTo(x - 34, base); ctx.quadraticCurveTo(x, base - 190, x + 34, base);
+      ctx.closePath(); ctx.fillStyle = w.sky[1]; ctx.fill();
+      ctx.fillStyle = '#ffd23e';
+      ctx.beginPath(); ctx.arc(x, base - 322, 9, 0, TAU); ctx.fill();
+      ctx.fillRect(x - 3, base - 345, 6, 24);
+      // hanging lanterns
+      for (let li = 0; li < 5; li++) {
+        const lx2 = x - 260 + li * 130, ly2 = VH * 0.16 + Math.sin(t * 1.6 + li) * 7;
+        ctx.strokeStyle = 'rgba(201,162,39,.6)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(lx2, 0); ctx.lineTo(lx2, ly2); ctx.stroke();
+        ctx.fillStyle = li % 2 ? '#ffd23e' : '#ff7a3c';
+        ctx.beginPath(); ctx.ellipse(lx2, ly2 + 13, 10, 14, 0, 0, TAU); ctx.fill();
+      }
+    } else if (G.world === 1) { // neon billboards + searchlights
+      const words = ['MATCHY', 'CLS 63', 'SPARK!', 'NEON', '🔥'];
+      const idx2 = Math.floor(G.camX * 0.3 * par / 1500) + i;
+      ctx.fillStyle = 'rgba(10,6,26,.9)'; ctx.fillRect(x - 130, base - 330, 260, 118);
+      ctx.strokeStyle = '#00f0ff'; ctx.lineWidth = 4; ctx.strokeRect(x - 130, base - 330, 260, 118);
+      ctx.fillStyle = (Math.sin(t * 7 + idx2) > -0.85) ? '#ff2e88' : '#571c3d';
+      ctx.font = '900 54px Trebuchet MS'; ctx.textAlign = 'center';
+      ctx.fillText(words[((idx2 % 5) + 5) % 5], x, base - 256);
+      ctx.fillStyle = 'rgba(0,240,255,.10)';
+      for (const sgn of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(x + sgn * 200, base);
+        ctx.lineTo(x + sgn * (60 + Math.sin(t * 0.7 + sgn) * 190), 0);
+        ctx.lineTo(x + sgn * (150 + Math.sin(t * 0.7 + sgn) * 190), 0);
+        ctx.closePath(); ctx.fill();
+      }
+    } else if (G.world === 4) { // parked CLS + pines + peaks
+      ctx.fillStyle = 'rgba(93,132,171,.8)';
+      ctx.beginPath(); ctx.moveTo(x - 320, base); ctx.lineTo(x - 90, base - 300);
+      ctx.lineTo(x + 60, base - 190); ctx.lineTo(x + 190, base - 330); ctx.lineTo(x + 380, base);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.moveTo(x + 150, base - 282); ctx.lineTo(x + 190, base - 330);
+      ctx.lineTo(x + 232, base - 280); ctx.quadraticCurveTo(x + 190, base - 262, x + 150, base - 282);
+      ctx.fill();
+      drawClsCar(x - 40, base + 6);
+    } else if (G.world === 2) { // voxel obelisk + blocky clouds
+      ctx.fillStyle = '#8a8f98'; ctx.fillRect(x - 34, base - 330, 68, 330);
+      ctx.fillStyle = '#aab0ba'; ctx.fillRect(x - 34, base - 330, 22, 330);
+      ctx.fillStyle = '#ffd23e'; ctx.fillRect(x - 12, base - 300, 24, 24);
+      ctx.fillStyle = 'rgba(255,255,255,.92)';
+      for (let ci = 0; ci < 3; ci++) {
+        const cx2 = ((hash2(ci + i * 7, 21) * VW * 1.3 - G.camX * 0.12 - t * 9) % (VW + 260) + VW + 260) % (VW + 260) - 130;
+        const cy2 = 56 + ci * 52;
+        ctx.fillRect(cx2, cy2, 150, 30); ctx.fillRect(cx2 + 34, cy2 - 22, 82, 24);
+      }
+    } else { // inkwood: film-set tower + moon + flying dragon silhouette
+      ctx.fillStyle = 'rgba(90,60,30,.85)';
+      ctx.fillRect(x - 16, base - 320, 32, 320);
+      ctx.beginPath(); ctx.moveTo(x - 66, base - 320); ctx.lineTo(x + 66, base - 320);
+      ctx.lineTo(x, base - 404); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd23e'; ctx.beginPath(); ctx.arc(x, base - 348, 11, 0, TAU); ctx.fill();
+    }
+  }
+  // distant baby dragon circling (all worlds)
+  {
+    const dxp = ((t * 46) % (VW + 420)) - 210;
+    const dyp = VH * 0.16 + Math.sin(t * 1.8) * 26;
+    ctx.save(); ctx.globalAlpha = 0.55; ctx.translate(dxp, dyp); ctx.scale(0.8, 0.8);
+    ctx.fillStyle = '#2e2a33';
+    ctx.beginPath(); ctx.ellipse(0, 0, 22, 13, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(24, -8, 10, 0, TAU); ctx.fill();
+    const flap = Math.sin(t * 11) * 16;
+    ctx.beginPath(); ctx.moveTo(-2, -6); ctx.quadraticCurveTo(-26, -30 - flap, -48, -14 - flap);
+    ctx.quadraticCurveTo(-24, -4, -2, 2); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // god rays (cheap screen-blend wedges, quality gated)
+  if (quality > 0.5 && !REDUCED && G.world !== 1) {
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = 'rgba(255,230,170,.07)';
+    for (let i = 0; i < 4; i++) {
+      const rx = VW * 0.8 - 240 + i * 130 + Math.sin(t * 0.3 + i) * 22;
+      ctx.beginPath(); ctx.moveTo(VW * 0.8, VH * 0.2);
+      ctx.lineTo(rx, VH); ctx.lineTo(rx + 74, VH); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // weather: neon acid rain / carpet gold motes / inkwood embers / voxel dust
+  if (quality > 0.35) {
+    if (G.world === 1) {
+      ctx.strokeStyle = 'rgba(160,240,255,.4)'; ctx.lineWidth = 2; ctx.beginPath();
+      for (let i = 0; i < 42; i++) {
+        const sx = ((hash2(i, 31) * VW * 1.3 - t * 240) % (VW + 60) + VW + 60) % (VW + 60) - 30;
+        const sy = (hash2(i, 32) * VH + t * 720) % VH;
+        ctx.moveTo(sx, sy); ctx.lineTo(sx - 7, sy + 24);
+      }
+      ctx.stroke();
+    } else {
+      const cols = ['rgba(255,158,27,.75)', null, 'rgba(255,255,255,.55)', 'rgba(255,210,62,.8)', null];
+      if (cols[G.world]) {
+        ctx.fillStyle = cols[G.world];
+        for (let i = 0; i < 34; i++) {
+          const sx = ((hash2(i, 41) * VW * 1.3 - G.camX * 0.35 - t * 34) % (VW + 40) + VW + 40) % (VW + 40) - 20;
+          const sy = (hash2(i, 42) * VH + Math.sin(t * 1.4 + i) * 18 + t * 16) % VH;
+          ctx.beginPath(); ctx.arc(sx, sy, 1.8 + hash2(i, 43) * 2.2, 0, TAU); ctx.fill();
+        }
+      }
+    }
+  }
   // weather / ambience particles drawn cheaply
   if (G.world === 4) {
     ctx.fillStyle = 'rgba(255,255,255,.9)';
@@ -805,6 +1604,14 @@ function drawPlatform(pl) {
   const w = WORLDS[G.world];
   const x = pl.x - G.camX, y = pl.y - G.camY;
   if (x + pl.w < -40 || x > VW + 40) return;
+  const dimOff = pl.dim && pl.dim !== G.dim + 1;
+  if (dimOff) ctx.globalAlpha = 0.30;
+  if (pl.kind === 'wall') {
+    ctx.fillStyle = w.plat; ctx.fillRect(x, y, pl.w, pl.h);
+    ctx.fillStyle = w.platTop; ctx.fillRect(x - 3, y - 6, pl.w + 6, 14);
+    ctx.strokeStyle = w.edge; ctx.lineWidth = 3; ctx.strokeRect(x, y, pl.w, pl.h);
+    ctx.globalAlpha = 1; return;
+  }
   ctx.fillStyle = w.plat;
   ctx.fillRect(x, y, pl.w, Math.min(pl.h, VH - y + 80));
   // themed body pattern (culled, cheap)
@@ -833,6 +1640,12 @@ function drawPlatform(pl) {
   rr(x - 3, y - 7, pl.w + 6, 20, 9); ctx.fill();
   ctx.strokeStyle = w.edge; ctx.lineWidth = 3;
   rr(x - 3, y - 7, pl.w + 6, 20, 9); ctx.stroke();
+  if (pl.dim) { // dimension rune
+    ctx.fillStyle = pl.dim === 1 ? '#ffd23e' : '#00f0ff';
+    ctx.font = '900 15px Trebuchet MS'; ctx.textAlign = 'center';
+    ctx.fillText(pl.dim === 1 ? '◑' : '◐', x + pl.w / 2, y - 16);
+  }
+  ctx.globalAlpha = 1;
   if (pl.kind === 'ledge') { // tassels / supports hint one-way
     ctx.strokeStyle = w.edge; ctx.lineWidth = 3;
     for (let bx = x + 18; bx < x + pl.w; bx += 42) {
@@ -888,6 +1701,7 @@ function drawPower(pw) {
 function drawEnemy(e) {
   const x = e.x - G.camX, y = e.y - G.camY;
   if (x < -110 || x > VW + 110) return;
+  if (e.dim && e.dim !== G.dim + 1) ctx.globalAlpha = 0.32;
   ctx.save(); ctx.translate(x, y);
   ctx.lineWidth = 3.4; ctx.strokeStyle = '#0b0a0f';
   if (e.type === 'bucket') {
@@ -929,6 +1743,7 @@ function drawEnemy(e) {
     ctx.beginPath(); ctx.arc(34, 37, 14 + Math.sin(e.t * 5) * 3, 0, TAU); ctx.stroke();
   }
   ctx.restore();
+  ctx.globalAlpha = 1;
 }
 function drawPortal(po) {
   const x = po.x - G.camX, y = po.y - G.camY;
@@ -945,7 +1760,7 @@ function drawPortal(po) {
   }
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#f7f4ea'; ctx.font = '900 15px Trebuchet MS'; ctx.textAlign = 'center';
-  ctx.fillText('PORTAL', 0, -112);
+  ctx.fillText(po.goal ? '⭐ GOAL' : 'PORTAL', 0, -112);
   ctx.restore();
   if (Math.random() < 0.5)
     spawnP(po.x + (Math.random() - 0.5) * 70, po.y + (Math.random() - 0.5) * 150, 30, -40, 0.6, 4, next.accent, -80);
@@ -953,6 +1768,7 @@ function drawPortal(po) {
 
 // Matchy: pure vector rubber-hose. Long wooden body, round red head (not
 // oversized), tilted bowler, thin black limbs, white gloves, brown shoes.
+function skinIdScarf(skin) { return skin.id === 'neon' ? '#00f0ff' : skin.id === 'shah' ? '#7a1f2b' : '#e62e2d'; }
 function drawMatchy(x, y, opts = {}) {
   const skin = skinById(opts.skin || save.skin);
   const squash = opts.squash ?? P.squash;
@@ -967,6 +1783,20 @@ function drawMatchy(x, y, opts = {}) {
   const legSwing = airborne ? 0.55 : Math.sin(run) * 0.85;
   const armSwing = airborne ? -2.5 : Math.sin(run) * 0.9;
   ctx.lineCap = 'round';
+  // verlet scarf (world-space nodes -> local)
+  if (!ghost) {
+    ctx.strokeStyle = skinIdScarf(skin); ctx.lineWidth = 8;
+    ctx.beginPath();
+    P.scarf.forEach((n, i) => {
+      const lx = (n.x - (x + 15)) / (1 / Math.sqrt(squash));
+      const ly = (n.y - (y + P.h)) / squash;
+      i ? ctx.lineTo(lx, ly) : ctx.moveTo(lx, ly);
+    });
+    ctx.stroke();
+    const tail = P.scarf[P.scarf.length - 1];
+    ctx.fillStyle = skinIdScarf(skin);
+    ctx.beginPath(); ctx.arc((tail.x - (x + 15)) * Math.sqrt(squash), (tail.y - (y + P.h)) / squash, 6, 0, TAU); ctx.fill();
+  }
   // legs (quadratic rubber hose)
   for (const s of [-1, 1]) {
     const ph = legSwing * s;
@@ -1031,9 +1861,17 @@ function drawMatchy(x, y, opts = {}) {
   }
   ctx.strokeStyle = '#0b0a0f'; ctx.lineWidth = 2.6;
   ctx.beginPath();
-  if (airborne && P.vy > 500) ctx.arc(5, headY + 8, 4.6, 0, TAU); // "o" mouth falling
+  const expr = ghost ? 'idle' : G.expr;
+  if (expr === 'panic' || (airborne && P.vy > 500)) ctx.arc(5, headY + 8, 4.8, 0, TAU); // "o" panic
+  else if (expr === 'ignite') { ctx.moveTo(-2, headY + 9); ctx.quadraticCurveTo(5, headY + 13, 12, headY + 7); }
+  else if (expr === 'smug') { ctx.moveTo(0, headY + 8); ctx.quadraticCurveTo(8, headY + 11, 13, headY + 5); }
   else ctx.arc(4, headY + 3, 7.5, 0.15 * Math.PI, 0.8 * Math.PI);
   ctx.stroke();
+  if (expr === 'focus' || expr === 'ignite') { // determined brows
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-7, headY - 11); ctx.lineTo(2, headY - 8);
+    ctx.moveTo(14, headY - 11); ctx.lineTo(6, headY - 8); ctx.stroke();
+  }
   // tiny flame on head
   const fl = 1 + Math.sin(t * 17) * 0.16 + Math.sin(t * 29) * 0.08;
   ctx.save(); ctx.translate(2, headY - 15); ctx.scale(fl, fl * (1 + Math.sin(t * 23) * 0.12));
@@ -1048,7 +1886,7 @@ function drawMatchy(x, y, opts = {}) {
   ctx.restore();
   // hat with lag spring (skin variants)
   ctx.save();
-  ctx.translate(1, headY - 11);
+  ctx.translate(1, headY - 11 + (opts.ghost ? 0 : P.hatLift));
   ctx.rotate(-0.22 + (opts.ghost ? 0 : P.hatTilt) + (P.dead ? P.crownFall : 0));
   const skinId = opts.skin || save.skin;
   if (skinId === 'shah') { // crown (falls off on death)
@@ -1155,7 +1993,7 @@ function drawClsCar(x, y) {
 function render(alpha) {
   drawBackground(alpha);
   // trauma shake (trauma^2)
-  const sh = REDUCED ? 0 : G.trauma * G.trauma * 22;
+  const sh = (REDUCED || !save.settings.shake) ? 0 : G.trauma * G.trauma * 22;
   const shX = sh ? (Math.random() - 0.5) * 2 * sh : 0;
   const shY = sh ? (Math.random() - 0.5) * 2 * sh : 0;
   ctx.save();
@@ -1165,6 +2003,9 @@ function render(alpha) {
   for (const s of G.pickups) if (!s.taken) drawSpark(s);
   for (const pw of G.powers) if (!pw.taken) drawPower(pw);
   for (const e of G.enemies) if (!e.dead) drawEnemy(e);
+  drawProjectiles();
+  if (G.shoe) drawShoe();
+  if (G.boss && !G.boss.dead) drawBoss();
   // particles
   for (const p of particles) {
     if (!p.on) continue;
@@ -1189,7 +2030,17 @@ function render(alpha) {
   for (const g of ghosts) if (g.on)
     drawMatchy(g.x - G.camX, g.y - G.camY, { ghost: true, alpha: g.life * 0.85, squash: g.squash, run: g.run, airborne: true });
   if (G.clsT > 0 && G.state === 'playing') drawClsCar(sx + 15, sy + P.h + 4);
-  if (G.dragonT > 0 && G.state === 'playing') drawDragon(sx - 52, sy - 26);
+  if (G.dragonT > 0 && G.state === 'playing') drawDragon(G.dragon.x - G.camX, G.dragon.y - G.camY);
+  // cheap floor reflection / glow (head+flame ellipse, no shadowBlur)
+  if (quality > 0.35) {
+    ctx.save();
+    ctx.globalAlpha = 0.20;
+    ctx.fillStyle = skinById(save.skin).flame;
+    ctx.beginPath(); ctx.ellipse(sx + 15, sy + P.h + 8, 42, 9, 0, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 0.13; ctx.fillStyle = skinById(save.skin).head;
+    ctx.beginPath(); ctx.ellipse(sx + 15, sy + P.h + 16, 26, 6, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
   const blinkOff = P.invuln > 0 && G.state === 'playing' && ((G.time * 14) | 0) % 2 === 0;
   if (!blinkOff) drawMatchy(sx, sy - (G.clsT > 0 ? 34 : 0));
   // floaters
@@ -1238,6 +2089,30 @@ function render(alpha) {
     ctx.fillText('10× COMBO', 0, 36);
     ctx.restore();
   }
+  // boss title card
+  if (G.bossTitle > 0 && G.boss) {
+    const a = clamp(Math.min(G.bossTitle, 1.6 - G.bossTitle + 0.4), 0, 1);
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(11,10,15,.72)'; ctx.fillRect(0, VH * 0.30, VW, 96);
+    ctx.fillStyle = '#ffb02e'; ctx.font = '900 15px Trebuchet MS'; ctx.textAlign = 'center';
+    ctx.fillText('⚔️ GUARDIAN OF ' + WORLDS[G.world].name.replace(/^\S+\s/, ''), VW / 2, VH * 0.30 + 34);
+    ctx.fillStyle = '#f7f4ea'; ctx.font = '900 40px Trebuchet MS';
+    ctx.fillText(G.boss.name, VW / 2, VH * 0.30 + 76);
+    ctx.restore();
+  }
+  // 1930 iris wipe transition
+  if (G.iris > 0) {
+    const r = (1 - G.iris) * Math.hypot(VW, VH) * 0.62;
+    ctx.save();
+    ctx.fillStyle = '#0b0a0f';
+    ctx.beginPath();
+    ctx.rect(0, 0, VW, VH);
+    ctx.arc(VW / 2, VH / 2, Math.max(0, r), 0, TAU, true);
+    ctx.fill('evenodd');
+    ctx.strokeStyle = '#ffb02e'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(VW / 2, VH / 2, Math.max(0, r), 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
   if (G.devHud) {
     ctx.fillStyle = 'rgba(11,10,15,.78)'; ctx.fillRect(10, VH - 96, 300, 86);
     ctx.fillStyle = '#c8ff2e'; ctx.font = '700 15px monospace'; ctx.textAlign = 'left';
@@ -1247,6 +2122,195 @@ function render(alpha) {
     ctx.fillText('x ' + P.x.toFixed(0) + ' vx ' + P.vx.toFixed(0) + ' vy ' + P.vy.toFixed(0) +
       ' world ' + WORLDS[G.world].id, 20, VH - 22);
   }
+}
+
+
+function drawProjectiles() {
+  for (const pr of G.projectiles) {
+    if (!pr.on) continue;
+    const x = pr.x - G.camX, y = pr.y - G.camY;
+    if (x < -80 || x > VW + 80) continue;
+    ctx.save(); ctx.translate(x, y);
+    if (pr.kind === 'block') { // telegraph shadow on ground
+      ctx.fillStyle = 'rgba(11,10,15,.35)';
+      ctx.beginPath(); ctx.ellipse(0, groundY() - G.camY - y, 34, 9, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#8a8f98'; ctx.strokeStyle = '#0b0a0f'; ctx.lineWidth = 3.4;
+      rr(-27, -27, 54, 54, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#6fbf73'; ctx.fillRect(-27, -27, 54, 14);
+      ctx.fillStyle = '#0b0a0f';
+      ctx.fillRect(-14, -4, 9, 11); ctx.fillRect(7, -4, 9, 11); ctx.fillRect(-4, 8, 9, 10);
+    } else if (pr.kind === 'bucket') {
+      ctx.rotate(pr.t * 7);
+      ctx.fillStyle = '#8fa3b5'; ctx.strokeStyle = '#0b0a0f'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-20, -14); ctx.lineTo(20, -14); ctx.lineTo(15, 18); ctx.lineTo(-15, 18);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#4db8ff';
+      ctx.beginPath(); ctx.ellipse(0, -14, 20, 6, 0, 0, TAU); ctx.fill();
+    } else if (pr.kind === 'bolt') {
+      ctx.strokeStyle = '#00f0ff'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(26, -8); ctx.lineTo(2, 2); ctx.lineTo(14, 6); ctx.lineTo(-26, 14); ctx.stroke();
+      ctx.strokeStyle = '#f7f4ea'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(26, -8); ctx.lineTo(2, 2); ctx.lineTo(14, 6); ctx.lineTo(-26, 14); ctx.stroke();
+    } else { // friendly fireball
+      const fl = 1 + Math.sin(G.time * 26 + pr.t * 9) * 0.18;
+      ctx.scale(fl, fl);
+      ctx.fillStyle = '#ff5a2e';
+      ctx.beginPath(); ctx.moveTo(20, 0);
+      ctx.quadraticCurveTo(6, -15, -12, -8); ctx.quadraticCurveTo(-24, 0, -12, 9);
+      ctx.quadraticCurveTo(6, 15, 20, 0); ctx.fill();
+      ctx.fillStyle = '#ffb02e';
+      ctx.beginPath(); ctx.ellipse(4, 0, 12, 8, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff3cf';
+      ctx.beginPath(); ctx.ellipse(9, 0, 6, 4.4, 0, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+function drawShoe() {
+  const sh = G.shoe, x = sh.x - G.camX, floor = groundY() - G.camY;
+  if (sh.state === 'warn') { // growing shadow telegraph
+    const f = clamp(sh.t / 1.05, 0, 1);
+    ctx.fillStyle = 'rgba(11,10,15,' + (0.18 + f * 0.4) + ')';
+    ctx.beginPath(); ctx.ellipse(x + 90, floor + 8, 60 + f * 70, 13 + f * 8, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#e62e2d'; ctx.font = '900 30px Trebuchet MS'; ctx.textAlign = 'center';
+    ctx.fillText('⚠️', x + 90, floor - 70 - Math.sin(G.time * 12) * 6);
+    return;
+  }
+  const y = sh.y - G.camY;
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = '#3a2a1c'; ctx.strokeStyle = '#0b0a0f'; ctx.lineWidth = 5;
+  ctx.beginPath(); // giant boot
+  ctx.moveTo(20, -300); ctx.lineTo(104, -300); ctx.lineTo(104, -64);
+  ctx.quadraticCurveTo(190, -52, 196, -14); ctx.lineTo(196, 6); ctx.lineTo(8, 6);
+  ctx.quadraticCurveTo(4, -40, 20, -64); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#5a4230'; ctx.fillRect(20, -300, 84, 44);
+  ctx.strokeStyle = '#f3e5c3'; ctx.lineWidth = 6;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath(); ctx.moveTo(34, -238 + i * 42); ctx.lineTo(92, -220 + i * 42); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(92, -238 + i * 42); ctx.lineTo(34, -220 + i * 42); ctx.stroke();
+  }
+  ctx.fillStyle = '#17110c'; ctx.fillRect(2, 0, 200, 20);
+  ctx.restore();
+}
+function drawBoss() {
+  const b = G.boss, x = b.x - G.camX, y = b.y - G.camY, t = G.time;
+  ctx.save(); ctx.translate(x, y);
+  ctx.lineWidth = 4.4; ctx.strokeStyle = '#0b0a0f';
+  if (b.telegraph > 0) { // wind-up flash ring
+    ctx.strokeStyle = 'rgba(255,158,27,' + (0.35 + b.telegraph * 0.6) + ')';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(0, 0, 96 - b.telegraph * 22, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = '#0b0a0f'; ctx.lineWidth = 4.4;
+  }
+  const flash = b.flash > 0;
+  if (b.id === 'king') { // giant matchbox with crown + match soldiers
+    ctx.fillStyle = flash ? '#fff' : '#c9861d';
+    rr(-78, -58, 156, 128, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = flash ? '#fff' : '#e62e2d'; rr(-78, -58, 156, 42, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f7f4ea'; ctx.font = '900 25px Trebuchet MS'; ctx.textAlign = 'center';
+    ctx.fillText('MATCHES', 0, -28);
+    ctx.fillStyle = flash ? '#fff' : '#f3e5c3'; rr(-58, 2, 116, 54, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0b0a0f';
+    ctx.beginPath(); ctx.arc(-24, 24, 7, 0, TAU); ctx.arc(24, 24, 7, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 46, 17, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+    ctx.fillStyle = '#ffd23e'; // crown
+    ctx.beginPath();
+    ctx.moveTo(-44, -58); ctx.lineTo(-44, -96); ctx.lineTo(-22, -74); ctx.lineTo(0, -104);
+    ctx.lineTo(22, -74); ctx.lineTo(44, -96); ctx.lineTo(44, -58); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e62e2d'; ctx.beginPath(); ctx.arc(0, -70, 8, 0, TAU); ctx.fill();
+    for (const sgn of [-1, 1]) { // matchstick arms
+      ctx.strokeStyle = '#d8b07a'; ctx.lineWidth = 13; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(sgn * 76, 8);
+      ctx.quadraticCurveTo(sgn * 116, -16 + Math.sin(t * 4 + sgn) * 14, sgn * 126, -46 + Math.sin(t * 5) * 10);
+      ctx.stroke();
+      ctx.fillStyle = '#e62e2d';
+      ctx.beginPath(); ctx.arc(sgn * 126, -52 + Math.sin(t * 5) * 10, 14, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#0b0a0f'; ctx.lineWidth = 3.4; ctx.stroke();
+    }
+  } else if (b.id === 'titan') { // cubic golem, glowing core
+    const bob = Math.sin(t * 2.4) * 7;
+    ctx.translate(0, bob);
+    ctx.fillStyle = flash ? '#fff' : '#7a5230';
+    rr(-72, -52, 144, 124, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = flash ? '#fff' : '#58b368'; rr(-72, -72, 144, 34, 9); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,.18)';
+    for (let bx = -48; bx < 72; bx += 36) ctx.fillRect(bx, -38, 4, 110);
+    for (let by = -8; by < 72; by += 36) ctx.fillRect(-72, by, 144, 4);
+    const corePulse = 1 + Math.sin(t * 6) * 0.14 + b.telegraph * 0.35;
+    ctx.save(); ctx.scale(corePulse, corePulse);
+    ctx.fillStyle = b.phase === 2 ? '#e62e2d' : '#ffb02e';
+    ctx.beginPath(); ctx.arc(0, 12, 25, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff3cf'; ctx.beginPath(); ctx.arc(0, 12, 11, 0, TAU); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#0b0a0f';
+    ctx.fillRect(-46, -34, 17, 20); ctx.fillRect(30, -34, 17, 20);
+    for (const sgn of [-1, 1]) {
+      ctx.fillStyle = flash ? '#fff' : '#6b4527';
+      rr(sgn > 0 ? 72 : -108, -26 + Math.sin(t * 3 + sgn) * 10, 36, 84, 9); ctx.fill(); ctx.stroke();
+    }
+  } else if (b.id === 'hand') { // The Collector: giant robot hand + eye
+    ctx.rotate(Math.sin(t * 2.1) * 0.12);
+    ctx.scale(1.75, 1.75); ctx.translate(-34, -30);
+    ctx.fillStyle = flash ? '#fff' : '#b9c6d4';
+    rr(8, 16, 52, 42, 14); ctx.fill(); ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      const fx = 12 + i * 14;
+      const grab = b.swoop > 0 ? Math.sin(clamp(1 - b.swoop, 0, 1) * Math.PI) * 13 : 0;
+      const fl = 30 - Math.abs(i - 1.5) * 4 + Math.sin(t * 3 + i) * 4 - grab;
+      rr(fx, 16 - fl, 11, fl + 8, 5); ctx.fill(); ctx.stroke();
+    }
+    rr(56, 30, 20, 12, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = b.phase === 2 ? '#ff2e2e' : '#e62e2d';
+    ctx.beginPath(); ctx.arc(34, 37, 8 + Math.sin(t * 5) * 1.8 + b.telegraph * 3, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0b0a0f'; ctx.beginPath(); ctx.arc(34, 37, 3.4, 0, TAU); ctx.fill();
+  } else if (b.id === 'conductor') { // chrome train conductor bot
+    ctx.fillStyle = flash ? '#fff' : '#2a2a4a';
+    rr(-66, -40, 132, 112, 16); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#00f0ff'; rr(-66, -40, 132, 16, 8); ctx.fill();
+    ctx.fillStyle = flash ? '#fff' : '#cfd8e3';
+    ctx.beginPath(); ctx.arc(0, -66, 36, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#17141f'; // conductor cap
+    ctx.beginPath(); ctx.ellipse(0, -92, 42, 11, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -92, 27, Math.PI, 0); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#00f0ff';
+    ctx.beginPath(); ctx.arc(-13, -68, 6.5, 0, TAU); ctx.arc(13, -68, 6.5, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#0b0a0f'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, -48, 13, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+    ctx.fillStyle = '#ffd23e'; ctx.font = '900 30px Trebuchet MS'; ctx.textAlign = 'center';
+    ctx.fillText('⚡', 0, 34);
+    for (const sgn of [-1, 1]) {
+      ctx.strokeStyle = '#cfd8e3'; ctx.lineWidth = 12; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(sgn * 64, 0);
+      ctx.quadraticCurveTo(sgn * 104, 22, sgn * 112, -22 + Math.sin(t * 6 + sgn * 2) * 16); ctx.stroke();
+    }
+  } else { // Loom Djinn: carpet spirit
+    const sway = Math.sin(t * 2.6) * 10;
+    ctx.fillStyle = flash ? '#fff' : '#7a1f2b';
+    ctx.beginPath();
+    ctx.moveTo(-84, -70 + sway * 0.3);
+    ctx.quadraticCurveTo(0, -96, 84, -70 - sway * 0.3);
+    ctx.quadraticCurveTo(96, 30, 52, 84 + sway);
+    ctx.quadraticCurveTo(0, 52, -52, 84 - sway);
+    ctx.quadraticCurveTo(-96, 30, -84, -70 + sway * 0.3);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 5;
+    ctx.save(); ctx.translate(0, -6); ctx.rotate(Math.PI / 4);
+    ctx.strokeRect(-40, -40, 80, 80); ctx.strokeRect(-22, -22, 44, 44); ctx.restore();
+    ctx.fillStyle = '#0d5c63';
+    ctx.beginPath(); ctx.arc(0, -58, 27, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#0b0a0f'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.fillStyle = '#ffd23e';
+    ctx.beginPath(); ctx.arc(-10, -62, 5.5, 0, TAU); ctx.arc(10, -62, 5.5, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#ffd23e'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, -46, 11, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+    ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 4;
+    for (let i = -3; i <= 3; i++) {
+      ctx.beginPath(); ctx.moveTo(i * 17, 78 + Math.sin(t * 7 + i) * 5);
+      ctx.lineTo(i * 17 - 5, 104 + Math.sin(t * 7 + i) * 7); ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 // ---------------- HUD / flow ----------------
@@ -1259,10 +2323,10 @@ function updateHud(force) {
     ui.dist.textContent = Math.floor(G.dist) + 'm';
     ui.sparks.textContent = '✦ ' + G.sparks;
   }
-  ui.fuseFill.style.width = (G.fuse / 3 * 100) + '%';
+  ui.fuseFill.style.width = (clamp(G.fuse / (G.stats ? G.stats.fuseMax : 3), 0, 1) * 100) + '%';
   ui.shield.classList.toggle('hidden', !G.shield);
   if (G.combo < 2) ui.combo.classList.add('hidden');
-  const pw = G.clsT > 0 ? ['🏎️ CLS', G.clsT / 4.5] : G.dragonT > 0 ? ['🐲 DRAGON', G.dragonT / 14] : null;
+  const pw = G.clsT > 0 ? ['🏎️ CLS', G.clsT / 4.5] : G.dragonT > 0 ? ['🐲 DRAGON (E)', G.dragonT > 100 ? 1 : G.dragonT / 14] : null;
   ui.powerBar.classList.toggle('hidden', !pw);
   if (pw) { ui.powerLabel.textContent = pw[0]; ui.powerFill.style.width = (pw[1] * 100) + '%'; }
 }
@@ -1273,18 +2337,21 @@ function showWorldToast() {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ui.worldToast.classList.add('hidden'), 2400);
 }
+const PANELS = { menu:'menu', pause:'pausePanel', over:'overPanel', map:'mapPanel',
+  shop:'shopPanel', missions:'missionsPanel', settings:'settingsPanel', comic:'comicPanel' };
 function showPanel(which) {
-  ui.menu.classList.toggle('hidden', which !== 'menu');
-  ui.pause.classList.toggle('hidden', which !== 'pause');
-  ui.over.classList.toggle('hidden', which !== 'over');
+  for (const [key, id] of Object.entries(PANELS))
+    $(id).classList.toggle('hidden', which !== key);
   const inGame = which === 'none' || which === 'pause';
   ui.hud.classList.toggle('hidden', !inGame);
   ui.touch.classList.toggle('hidden', !(inGame && IS_TOUCH && which === 'none'));
 }
-function startRun(mode) {
+function startRun(mode, opts = {}) {
   AudioSys.init();
   portalsCrossed = 0;
-  resetRun(mode || 'endless');
+  touchStreak();
+  resetRun(mode || 'endless', opts);
+  G.iris = REDUCED ? 0 : 1;
   G.state = 'playing';
   showPanel('none');
   showWorldToast();
@@ -1292,7 +2359,13 @@ function startRun(mode) {
     unlockAch('daily');
     if (save.lastDaily !== todayKey()) { save.dailies++; save.lastDaily = todayKey(); persist(); }
   }
-  floatText(P.x + 90, P.y - 60, mode === 'daily' ? '📅 DAILY FUSE — same world for everyone!' : '🔥 GO!', '#ffd23e', 24);
+  ui.bossBar.classList.add('hidden');
+  ui.dimBadge.classList.add('hidden');
+  floatText(P.x + 90, P.y - 60,
+    mode === 'daily' ? '📅 DAILY FUSE — same world for everyone!' :
+    mode === 'story' ? (G.level.boss ? '⚔️ ' + t('beatBoss') : '⭐ ' + t('goal')) :
+    mode === 'challenge' ? '🎯 Beat ' + G.challengeTarget.toLocaleString() + '!' : '🔥 GO!',
+    '#ffd23e', 24);
 }
 function pauseGame() { if (G.state !== 'playing') return; G.state = 'paused'; showPanel('pause'); }
 function resumeGame() { if (G.state !== 'paused') return; AudioSys.init(); G.state = 'playing'; showPanel('none'); }
@@ -1310,6 +2383,11 @@ function gameOver(cause) {
   burst(P.x + 15, P.y + 40, 46, cause === 'soak' ? '#4db8ff' : '#ffb02e', 420, 1, 6, 550);
   const total = G.score + Math.floor(G.dist) * 2;
   save.runs++; save.deaths++; save.bank += G.sparks;
+  bumpMission('dist', Math.floor(G.dist));
+  touchStreak();
+  if (save.streak.count >= 7) unlockAch('streak7');
+  ui.bossBar.classList.add('hidden');
+  ui.tutorial.classList.add('hidden');
   if (save.deaths >= 50) unlockAch('ash50');
   unlockAch('first');
   let newBest = false;
@@ -1329,6 +2407,11 @@ function gameOver(cause) {
     '<div><b>✦ ' + G.sparks + '</b><span>SPARKS</span></div>' +
     '<div><b>×' + G.bestCombo + '</b><span>BEST COMBO</span></div>';
   $('newBest').classList.toggle('hidden', !newBest);
+  $('nextLevelBtn').classList.add('hidden');
+  $('levelResult').textContent = G.mode === 'challenge'
+    ? (total >= G.challengeTarget ? '🏆 CHALLENGE BEATEN! (' + G.challengeTarget.toLocaleString() + ')' :
+       '🎯 Challenge target ' + G.challengeTarget.toLocaleString() + ' — ' + (G.challengeTarget - total).toLocaleString() + ' short')
+    : '🔥 ' + t('streak') + ' ' + save.streak.count + ' ' + t('days');
   setTimeout(() => { if (G.state === 'over') showPanel('over'); }, REDUCED ? 60 : 750);
   showPanel('none'); ui.hud.classList.add('hidden'); ui.touch.classList.add('hidden');
 }
@@ -1384,22 +2467,35 @@ function shareCard() {
 // ---------------- Menu / wardrobe ----------------
 function refreshMenu() {
   ui.bestLine.textContent = save.best
-    ? '★ BEST ' + save.best.toLocaleString() + (save.bestDaily && save.dailyDate === todayKey() ? '   ·   📅 TODAY ' + save.bestDaily.toLocaleString() : '')
-    : 'Collect ✦ sparks to unlock skins. Don\'t get soaked!';
-  ui.bankLine.textContent = '· ✦ ' + save.bank + ' banked';
+    ? t('best') + ' ' + save.best.toLocaleString() + (save.bestDaily && save.dailyDate === todayKey() ? '   ·   ' + t('today') + ' ' + save.bestDaily.toLocaleString() : '')
+    : t('collectHint');
+  ui.bankLine.textContent = '· ✦ ' + save.bank + ' ' + t('banked') + ' · ★ ' + totalStars() + '/45';
+  $('streakLine').textContent = save.streak.count > 0
+    ? '🔥 ' + t('streak') + ': ' + save.streak.count + ' ' + t('days') +
+      (save.streak.freezes ? ' · 🧊×' + save.streak.freezes : '')
+    : '';
   ui.skinRow.innerHTML = '';
   for (const s of SKINS) {
-    const unlocked = save.bank >= s.cost;
+    const unlocked = skinUnlocked(s);
     const b = document.createElement('button');
     b.className = 'skinBtn' + (save.skin === s.id ? ' sel' : '') + (unlocked ? '' : ' locked');
     b.setAttribute('role', 'radio');
     b.setAttribute('aria-checked', save.skin === s.id ? 'true' : 'false');
     b.innerHTML = '<span class="face">' + s.face + '</span>' + s.name +
-      '<br>' + (unlocked ? (save.skin === s.id ? '✓ wearing' : 'tap to wear') : '🔒 ✦ ' + s.cost);
+      '<span class="rarity ' + s.rarity + '">' + s.rarity + '</span>' +
+      (unlocked ? (save.skin === s.id ? t('wearing') : t('wear')) : '🔒 ✦ ' + s.cost);
     b.onclick = () => {
       AudioSys.init();
-      if (!unlocked) { AudioSys.hurt(); return; }
-      save.skin = s.id; persist(); AudioSys.power(); refreshMenu();
+      if (!unlocked) {
+        if (save.bank >= s.cost) {
+          save.bank -= s.cost;
+          save.ownedSkins.push(s.id);
+          save.skin = s.id;
+          if (SKINS.every(x => save.ownedSkins.includes(x.id))) unlockAch('fashion');
+          persist(); persistNow(); AudioSys.buy();
+        } else { AudioSys.hurt(); return; }
+      } else { save.skin = s.id; persist(); AudioSys.power(); }
+      refreshMenu();
     };
     ui.skinRow.appendChild(b);
   }
@@ -1407,7 +2503,7 @@ function refreshMenu() {
 }
 function syncMuteLabels() {
   ui.muteBtn.textContent = save.muted ? '🔇' : '🔊';
-  ui.menuMute.textContent = save.muted ? '🔇 Sound off' : '🔊 Sound on';
+  ui.menuMute.textContent = save.muted ? t('soundOff') : t('soundOn');
 }
 function toggleMute() {
   save.muted = !save.muted; persist();
@@ -1426,7 +2522,7 @@ $('shareBtn').onclick = shareCard;
 ui.muteBtn.onclick = toggleMute;
 ui.menuMute.onclick = toggleMute;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (G.state === 'playing') pauseGame(); persist(); }
+  if (document.hidden) { if (G.state === 'playing') pauseGame(); persistNow(); }
 });
 
 // ---------------- Main loop: fixed timestep + interpolation ----------------
@@ -1440,7 +2536,10 @@ function frame(ts) {
   // adaptive quality from frame time EMA
   G.frameMs = lerp(G.frameMs, dt * 1000, 0.05);
   G.fps = 1000 / Math.max(1, G.frameMs);
-  const targetQ = G.frameMs > 26 ? 0.35 : G.frameMs > 19 ? 0.6 : 1;
+  const targetQ = save.settings.quality === 'high' ? 1
+    : save.settings.quality === 'low' ? 0.35
+    : G.frameMs > 26 ? 0.35 : G.frameMs > 19 ? 0.6 : 1;
+  if (G.iris > 0) G.iris = Math.max(0, G.iris - dt * 1.9);
   if (Math.abs(targetQ - quality) > 0.01) { quality = targetQ; resize(); }
   if (G.state === 'playing') {
     acc += dt;
@@ -1452,6 +2551,7 @@ function frame(ts) {
     // gentle idle scene behind panels
     menuT += dt; G.time += dt;
     P.runPhase += dt * 7;
+    updateScarf(dt);
     P.squash = 1 + Math.sin(menuT * 7) * 0.045;
     G.camX = Math.max(0, P.x - VW * 0.5 + Math.sin(menuT * 0.4) * 26);
     G.camY = clamp(P.y - VH * 0.58, -VH * 0.34, 60);
@@ -1464,12 +2564,185 @@ function frame(ts) {
   }
 }
 resize();
+applyLang();
 resetRun('endless');
 G.state = 'menu';
 refreshMenu();
 showPanel('menu');
 requestAnimationFrame(frame);
 
+
+// ---------------- V2 panels: map / shop / missions / settings ----------------
+function refreshMap() {
+  const grid = $('mapGrid');
+  grid.innerHTML = '';
+  for (let w = 0; w < 5; w++) {
+    const row = document.createElement('div');
+    row.className = 'worldRow';
+    row.innerHTML = '<h3>' + WORLDS[w].name + '</h3>';
+    const lr = document.createElement('div');
+    lr.className = 'levelRow';
+    for (let l = 0; l < 3; l++) {
+      const lvl = LEVELS[w * 3 + l];
+      const locked = lvl.i > save.unlocked;
+      const stars = levelStars(lvl.i);
+      const b = document.createElement('button');
+      b.className = 'levelBtn' + (lvl.boss ? ' boss' : '') + (locked ? ' locked' : '');
+      b.innerHTML = (locked ? '🔒 ' : lvl.boss ? '⚔️ ' : '⭐ ') +
+        (lvl.boss ? BOSSES[w].name.replace(/^\S+\s/, '') : (w + 1) + '-' + (l + 1)) +
+        '<span class="stars">' + '★'.repeat(stars) + '☆'.repeat(3 - stars) + '</span>';
+      b.onclick = () => {
+        AudioSys.init(); AudioSys.ui();
+        if (locked) { AudioSys.hurt(); return; }
+        startRun('story', { level: lvl.i });
+      };
+      lr.appendChild(b);
+    }
+    row.appendChild(lr);
+    grid.appendChild(row);
+  }
+}
+function refreshShop() {
+  $('shopBank').textContent = '✦ ' + save.bank + ' ' + t('banked');
+  const grid = $('shopGrid');
+  grid.innerHTML = '';
+  for (const u of UPGRADES) {
+    const lvl = upgLvl(u.id);
+    const maxed = lvl >= u.max;
+    const cost = maxed ? 0 : u.costs[lvl];
+    const card = document.createElement('div');
+    card.className = 'shopCard';
+    card.innerHTML = '<h3>' + u.icon + ' ' + (save.settings.lang === 'fa' ? u.fa : u.name) + '</h3>' +
+      '<div class="pips">' + '●'.repeat(lvl) + '○'.repeat(u.max - lvl) + '</div>' +
+      '<p>' + (save.settings.lang === 'fa' ? u.faDesc : u.desc) + '</p>';
+    const b = document.createElement('button');
+    b.textContent = maxed ? '✓ ' + t('maxed') : t('buy') + ' · ✦ ' + cost;
+    b.disabled = maxed || save.bank < cost;
+    b.onclick = () => {
+      AudioSys.init();
+      if (buyUpgrade(u.id)) {
+        AudioSys.buy();
+        unlockAch('shopper');
+        refreshShop(); refreshMenu();
+      } else AudioSys.hurt();
+    };
+    card.appendChild(b);
+    grid.appendChild(card);
+  }
+}
+function refreshMissions() {
+  const list = $('missionList');
+  list.innerHTML = '';
+  for (const m of todaysMissions()) {
+    const prog = Math.min(missionProgress(m.id), m.target);
+    const done = prog >= m.target;
+    const div = document.createElement('div');
+    div.className = 'mission' + (done ? ' done' : '');
+    const label = (save.settings.lang === 'fa' ? m.fa : m.en).replace('{n}', m.target);
+    div.innerHTML = m.icon + ' ' + label + ' · <b>' + prog + '/' + m.target + '</b>' +
+      (done ? ' ✅ +✦' + m.reward : ' · +✦' + m.reward) +
+      '<div class="mBar"><div class="mFill" style="width:' + (prog / m.target * 100) + '%"></div></div>';
+    list.appendChild(div);
+  }
+  $('missionStreak').textContent = '🔥 ' + t('streak') + ': ' + save.streak.count + ' ' + t('days') +
+    (save.streak.freezes ? ' · 🧊 freeze ×' + save.streak.freezes : '');
+}
+function refreshSettings() {
+  $('musicVol').value = Math.round(save.settings.music * 100);
+  $('sfxVol').value = Math.round(save.settings.sfx * 100);
+  $('qualitySel').value = save.settings.quality;
+  $('shakeChk').checked = save.settings.shake;
+  $('langSel').value = save.settings.lang;
+}
+function photoSnapshot() {
+  AudioSys.init(); AudioSys.ui();
+  render(1);
+  const wasState = G.state;
+  // sticker overlay baked into the snapshot
+  ctx.save();
+  ctx.fillStyle = 'rgba(11,10,15,.55)';
+  ctx.fillRect(0, VH - 64, VW, 64);
+  ctx.fillStyle = '#f7f4ea'; ctx.font = '900 26px Trebuchet MS'; ctx.textAlign = 'center';
+  ctx.fillText('🔥 MATCHY · ' + WORLDS[G.world].name + ' · ' + Math.floor(G.dist) + 'm · ✦' + G.sparks, VW / 2, VH - 24);
+  ctx.restore();
+  canvas.toBlob(blob => {
+    if (!blob) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'matchy-photo-' + Date.now() + '.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, 'image/png');
+  setExpr('smug', 0.8);
+  if (wasState === 'playing') floatText(P.x + 15, P.y - 40, '📸', '#f7f4ea', 26);
+}
+function openPanel(name) {
+  AudioSys.init(); AudioSys.ui();
+  if (name === 'map') refreshMap();
+  if (name === 'shop') refreshShop();
+  if (name === 'missions') refreshMissions();
+  if (name === 'settings') refreshSettings();
+  G.state = 'menu';
+  showPanel(name);
+}
+$('adventureBtn').onclick = () => {
+  AudioSys.init(); AudioSys.ui();
+  if (!save.seenComic) { save.seenComic = true; persist(); openPanel('comic'); }
+  else openPanel('map');
+};
+$('comicPlayBtn').onclick = () => openPanel('map');
+$('comicBackBtn').onclick = () => { refreshMenu(); showPanel('menu'); };
+$('mapBackBtn').onclick = () => { refreshMenu(); showPanel('menu'); };
+$('shopBtn').onclick = () => openPanel('shop');
+$('shopBackBtn').onclick = () => { refreshMenu(); showPanel('menu'); };
+$('missionsBtn').onclick = () => openPanel('missions');
+$('missionsBackBtn').onclick = () => { refreshMenu(); showPanel('menu'); };
+$('settingsBtn').onclick = () => openPanel('settings');
+$('settingsBackBtn').onclick = () => { persistNow(); refreshMenu(); showPanel('menu'); };
+$('photoBtn').onclick = photoSnapshot;
+$('photoModeBtn').onclick = photoSnapshot;
+$('nextLevelBtn').onclick = () => {
+  if (G.level && G.level.i < LEVELS.length - 1) startRun('story', { level: G.level.i + 1 });
+};
+$('codeBtn').onclick = () => {
+  const code = challengeCode(G.challengeSeed || G.seed, Math.max(100, G.score + Math.floor(G.dist) * 2));
+  if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
+  $('levelResult').textContent = '🔗 ' + code + ' (copied)';
+  AudioSys.ui();
+};
+$('makeCodeBtn').onclick = () => {
+  const code = challengeCode((Math.random() * 0xFFFFFFFF) >>> 0, Math.max(500, save.best || 500));
+  $('challengeInput').value = code;
+  if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
+  $('challengeMsg').textContent = '🔗 ' + code;
+  AudioSys.init(); AudioSys.ui();
+};
+$('challengeBtn').onclick = () => {
+  const parsed = parseChallengeCode($('challengeInput').value);
+  if (!parsed) {
+    $('challengeMsg').textContent = '❌ Invalid code';
+    AudioSys.init(); AudioSys.hurt();
+    return;
+  }
+  startRun('challenge', parsed);
+};
+$('musicVol').oninput = e => {
+  save.settings.music = e.target.value / 100; persist();
+  AudioSys.init(); AudioSys.setMuted(save.muted);
+};
+$('sfxVol').oninput = e => {
+  save.settings.sfx = e.target.value / 100; persist();
+  AudioSys.init(); AudioSys.setMuted(save.muted); AudioSys.ui();
+};
+$('qualitySel').onchange = e => { save.settings.quality = e.target.value; persist(); };
+$('shakeChk').onchange = e => { save.settings.shake = e.target.checked; persist(); };
+$('langSel').onchange = e => {
+  save.settings.lang = e.target.value; persist(); persistNow();
+  applyLang(); refreshMenu(); refreshSettings();
+};
+
 // Test hooks (harmless in production; used by node smoke tests)
-window.__MATCHY__ = { G, P, input, startRun, tick, mulberry32, dailySeed, WORLDS, SKINS, TUNE };
+window.__MATCHY__ = { G, P, input, startRun, tick, mulberry32, dailySeed, WORLDS, SKINS, TUNE,
+  save, LEVELS, BOSSES, UPGRADES, buyUpgrade, buildStats, challengeCode, parseChallengeCode,
+  todaysMissions, bumpMission, spawnBoss, damageBoss, levelClear, loadSave, I18N, hurt };
 })();

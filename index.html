@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0a0f">
-<meta name="description" content="Matchy: Don't Burn Out! A rubber-hose endless platformer. Every world has a spark. Every spark has a price.">
-<title>Matchy: Don't Burn Out!</title>
+<meta name="description" content="Matchy: Don't Burn Out! — The Last Spark. A rubber-hose adventure platformer: 5 worlds, bosses, shop, daily missions. Every world has a spark. Every spark has a price.">
+<title>Matchy: Don't Burn Out! — The Last Spark</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='29' y='26' width='7' height='34' rx='3' fill='%23d8b07a'/%3E%3Ccircle cx='32' cy='20' r='13' fill='%23e62e2d'/%3E%3Cpath d='M32 0c5 7 5 11 0 15-5-4-5-8 0-15z' fill='%23ffb02e'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <main id="stage" aria-label="Matchy game">
-  <canvas id="game" aria-label="Matchy: Don't Burn Out game canvas"></canvas>
+  <canvas id="game" aria-label="Matchy game canvas"></canvas>
 
-  <!-- HUD -->
-  <div id="hud" class="hidden" aria-live="off">
+  <div id="hud" class="hidden">
     <div id="fuseWrap" title="Fuse">
       <span id="fuseFlame">🔥</span>
       <div id="fuseBar"><div id="fuseFill"></div><div id="fuseTicks"></div></div>
       <span id="shieldBadge" class="hidden" title="Hat shield">🎩</span>
+      <span id="dimBadge" class="hidden" title="Dimension">◐</span>
     </div>
     <div id="scoreBox">
       <div id="score">0</div>
@@ -26,76 +26,149 @@
       <div id="combo" class="hidden">COMBO ×2</div>
     </div>
     <div id="hudBtns">
+      <button id="photoBtn" class="iconBtn" aria-label="Photo mode">📸</button>
       <button id="muteBtn" class="iconBtn" aria-label="Mute">🔊</button>
       <button id="pauseBtn" class="iconBtn" aria-label="Pause">⏸</button>
     </div>
+    <div id="bossBar" class="hidden"><div id="bossName">BOSS</div><div id="bossTrack"><div id="bossFill"></div></div></div>
     <div id="worldToast" class="hidden"></div>
     <div id="achToast" class="hidden"></div>
+    <div id="tutorialToast" class="hidden"></div>
     <div id="powerBar" class="hidden"><span id="powerLabel"></span><div id="powerTrack"><div id="powerFill"></div></div></div>
   </div>
 
-  <!-- Touch controls -->
   <div id="touch" class="hidden">
     <div class="touchSide">
       <button id="tLeft" aria-label="Slow down">◀</button>
       <button id="tRight" aria-label="Speed up">▶</button>
+      <button id="tDim" aria-label="Dimension shift">◐</button>
     </div>
     <div class="touchSide">
+      <button id="tFire" aria-label="Fireball">🔥</button>
       <button id="tDash" aria-label="Dash">💨</button>
       <button id="tJump" aria-label="Jump">⬆</button>
     </div>
   </div>
 
-  <!-- Menu -->
   <section id="menu" class="panel">
     <div class="marquee">
       <div class="bulbs" aria-hidden="true"></div>
       <p class="kicker">✦ THE LAST SPARK ✦</p>
       <h1>MATCHY</h1>
       <p class="subtitle">DON'T BURN OUT!</p>
-      <p class="tagline">Every world has a spark. Every spark has a price.</p>
+      <p class="tagline" data-i18n="tagline">Every world has a spark. Every spark has a price.</p>
     </div>
-
     <div class="menuRow">
-      <button id="playBtn" class="bigBtn primary">▶&nbsp; PLAY</button>
-      <button id="dailyBtn" class="bigBtn">📅 DAILY FUSE</button>
+      <button id="adventureBtn" class="bigBtn primary" data-i18n="adventure">🗺️ ADVENTURE</button>
+      <button id="playBtn" class="bigBtn" data-i18n="endless">▶ ENDLESS</button>
+      <button id="dailyBtn" class="bigBtn" data-i18n="daily">📅 DAILY FUSE</button>
+    </div>
+    <div class="menuRow small">
+      <button id="shopBtn" class="bigBtn" data-i18n="shop">🛒 SHOP</button>
+      <button id="missionsBtn" class="bigBtn" data-i18n="missions">🎯 MISSIONS</button>
+      <button id="settingsBtn" class="bigBtn" data-i18n="settings">⚙️ SETTINGS</button>
     </div>
     <p id="bestLine" class="bestLine"></p>
-
+    <p id="streakLine" class="bestLine"></p>
     <div class="wardrobe">
-      <p class="wardrobeTitle">WARDROBE <span id="bankLine"></span></p>
+      <p class="wardrobeTitle"><span data-i18n="wardrobe">WARDROBE</span> <span id="bankLine"></span></p>
       <div id="skinRow" role="radiogroup" aria-label="Choose skin"></div>
     </div>
-
+    <div class="challengeRow">
+      <input id="challengeInput" type="text" placeholder="Paste challenge code…" aria-label="Challenge code">
+      <button id="challengeBtn" class="ghostBtn" data-i18n="playCode">▶ Play code</button>
+      <button id="makeCodeBtn" class="ghostBtn" data-i18n="makeCode">🔗 My code</button>
+    </div>
+    <p id="challengeMsg" class="bestLine"></p>
     <div class="howto">
-      <span><kbd>SPACE</kbd>/<kbd>W</kbd> jump</span>
-      <span><kbd>SHIFT</kbd>/<kbd>X</kbd> flame dash</span>
-      <span><kbd>A</kbd><kbd>D</kbd> pace</span>
-      <span>stomp bots · dodge water · grab ✦ sparks</span>
+      <span><kbd>SPACE</kbd> <span data-i18n="jump">jump ×2</span></span>
+      <span><kbd>SHIFT</kbd> dash</span>
+      <span><kbd>F</kbd> <span data-i18n="fireball">fireball</span></span>
+      <span><kbd>Q</kbd> <span data-i18n="dimension">dimension</span></span>
+      <span><kbd>E</kbd> 🐲 zap</span>
+      <span><kbd>C</kbd> 📸</span>
       <span><kbd>P</kbd> pause · <kbd>M</kbd> mute</span>
     </div>
     <button id="menuMute" class="ghostBtn">🔊 Sound on</button>
   </section>
 
-  <!-- Pause -->
-  <section id="pausePanel" class="panel small hidden">
-    <h2>⏸ Intermission</h2>
-    <p class="tagline">Matchy is catching his breath. Carefully. He's flammable.</p>
-    <button id="resumeBtn" class="bigBtn primary">▶ Resume</button>
-    <button id="restartBtn" class="bigBtn">↻ Restart run</button>
-    <button id="quitBtn" class="bigBtn">🏠 Back to menu</button>
+  <section id="comicPanel" class="panel hidden">
+    <p class="kicker">✦ THE LAST SPARK ✦</p>
+    <h2 data-i18n="storyTitle">The Matchbox</h2>
+    <div id="comicGrid">
+      <figure><div class="comicArt c1">🎞️📦</div><figcaption data-i18n="comic1">1930. A matchbox that should not exist…</figcaption></figure>
+      <figure><div class="comicArt c2">🔥🎩</div><figcaption data-i18n="comic2">Matchy strikes the Last Spark. Portals tear open!</figcaption></figure>
+      <figure><div class="comicArt c3">🐲🥚</div><figcaption data-i18n="comic3">A baby dragon hatches. It chooses him.</figcaption></figure>
+      <figure><div class="comicArt c4">🤖✋</div><figcaption data-i18n="comic4">And something giant is reaching through…</figcaption></figure>
+    </div>
+    <button id="comicPlayBtn" class="bigBtn primary" data-i18n="begin">🔥 BEGIN</button>
+    <button id="comicBackBtn" class="bigBtn" data-i18n="back">↩ Back</button>
   </section>
 
-  <!-- Game over -->
+  <section id="mapPanel" class="panel wide hidden">
+    <p class="kicker">🌀 MULTIVERSE RAIL</p>
+    <h2 data-i18n="worldMap">World Map</h2>
+    <p class="tagline" data-i18n="mapHint">Clear levels, earn ★★★, beat each world's guardian.</p>
+    <div id="mapGrid"></div>
+    <button id="mapBackBtn" class="bigBtn" data-i18n="back">↩ Back</button>
+  </section>
+
+  <section id="shopPanel" class="panel wide hidden">
+    <p class="kicker">🛒 MATCHBOX SHOP</p>
+    <h2 data-i18n="upgrades">Upgrades</h2>
+    <p class="bestLine" id="shopBank"></p>
+    <div id="shopGrid"></div>
+    <button id="shopBackBtn" class="bigBtn" data-i18n="back">↩ Back</button>
+  </section>
+
+  <section id="missionsPanel" class="panel hidden">
+    <p class="kicker">🎯 DAILY MISSIONS</p>
+    <h2 data-i18n="missionsTitle">Today's Missions</h2>
+    <div id="missionList"></div>
+    <p class="tagline" id="missionStreak"></p>
+    <button id="missionsBackBtn" class="bigBtn" data-i18n="back">↩ Back</button>
+  </section>
+
+  <section id="settingsPanel" class="panel small hidden">
+    <p class="kicker">⚙️</p>
+    <h2 data-i18n="settingsTitle">Settings</h2>
+    <label class="setRow"><span data-i18n="musicVol">🎵 Music</span><input id="musicVol" type="range" min="0" max="100"></label>
+    <label class="setRow"><span data-i18n="sfxVol">🔔 SFX</span><input id="sfxVol" type="range" min="0" max="100"></label>
+    <label class="setRow"><span data-i18n="quality">✨ Quality</span>
+      <select id="qualitySel"><option value="auto">Auto</option><option value="high">High</option><option value="low">Low</option></select></label>
+    <label class="setRow"><span data-i18n="shake">📳 Screen shake</span><input id="shakeChk" type="checkbox"></label>
+    <label class="setRow"><span>🌐 Language / زبان</span>
+      <select id="langSel"><option value="en">English</option><option value="fa">فارسی</option></select></label>
+    <div class="howto controlsList">
+      <span><kbd>SPACE/W</kbd> jump · double-tap in air = double jump</span>
+      <span><kbd>SHIFT/X</kbd> dash · <kbd>F</kbd> fireball · <kbd>Q</kbd> dimension</span>
+      <span><kbd>A/D</kbd> pace · <kbd>E</kbd> dragon zap · <kbd>C</kbd> photo</span>
+      <span>Wall-slide: hold toward a wall in air, jump to wall-jump</span>
+    </div>
+    <button id="settingsBackBtn" class="bigBtn primary" data-i18n="done">✓ Done</button>
+  </section>
+
+  <section id="pausePanel" class="panel small hidden">
+    <h2>⏸ <span data-i18n="intermission">Intermission</span></h2>
+    <p class="tagline" data-i18n="pauseText">Matchy is catching his breath. Carefully. He's flammable.</p>
+    <button id="resumeBtn" class="bigBtn primary" data-i18n="resume">▶ Resume</button>
+    <button id="photoModeBtn" class="bigBtn" data-i18n="photo">📸 Photo snapshot</button>
+    <button id="restartBtn" class="bigBtn" data-i18n="restart">↻ Restart</button>
+    <button id="quitBtn" class="bigBtn" data-i18n="menuBtn">🏠 Menu</button>
+  </section>
+
   <section id="overPanel" class="panel small hidden">
     <p class="kicker" id="deathStamp">EXTINGUISHED</p>
     <h2 id="deathTitle">Soaked!</h2>
-    <p class="tagline" id="deathText">A bucket of water ended the show.</p>
+    <p class="tagline" id="deathText"></p>
     <div id="finalStats"></div>
     <p id="newBest" class="hidden">★ NEW BEST! ★</p>
-    <button id="againBtn" class="bigBtn primary">🔥 Strike again</button>
-    <button id="shareBtn" class="bigBtn">🖼 Share score card</button>
-    <button id="overMenuBtn" class="bigBtn">🏠 Menu</button>
+    <p id="levelResult" class="bestLine"></p>
+    <button id="againBtn" class="bigBtn primary" data-i18n="again">🔥 Strike again</button>
+    <button id="nextLevelBtn" class="bigBtn hidden" data-i18n="nextLevel">▶ Next level</button>
+    <button id="shareBtn" class="bigBtn" data-i18n="share">🖼 Share score card</button>
+    <button id="codeBtn" class="bigBtn" data-i18n="challengeCode">🔗 Challenge code</button>
+    <button id="overMenuBtn" class="bigBtn" data-i18n="menuBtn">🏠 Menu</button>
   </section>
 </main>
 <script src="js/game.js"></script>

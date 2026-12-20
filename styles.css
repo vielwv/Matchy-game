@@ -123,3 +123,68 @@ kbd{background:var(--ink);color:var(--cream);border-radius:5px;padding:1px 7px;
 @media (max-height:560px){
   h1{font-size:48px}.howto{display:none}.panel{padding:10px 14px}
 }
+
+/* ---------- V2 ---------- */
+.panel.wide{width:min(760px,96vw)}
+.menuRow.small .bigBtn{flex:1 1 140px;padding:10px 8px;font-size:16px}
+#bossBar{position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  width:min(520px,80vw);text-align:center}
+#bossName{font-weight:900;letter-spacing:3px;text-shadow:0 2px 0 rgba(0,0,0,.7);font-size:15px}
+#bossTrack{height:16px;border:3px solid var(--ink);border-radius:9px;background:rgba(11,10,15,.6);
+  box-shadow:0 0 0 2px rgba(247,244,234,.8);overflow:hidden}
+#bossFill{height:100%;width:100%;background:repeating-linear-gradient(45deg,#e62e2d 0 12px,#ff7a3c 12px 24px);transition:width .2s}
+#tutorialToast{position:absolute;bottom:calc(96px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  background:rgba(11,10,15,.85);border:2px solid var(--amber);color:var(--paper);border-radius:14px;
+  padding:9px 18px;font-weight:900;white-space:nowrap;max-width:94vw;animation:toastIn .3s ease}
+#dimBadge{font-size:22px;color:var(--cyan);text-shadow:0 2px 0 rgba(0,0,0,.6)}
+#comicGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+#comicGrid figure{margin:0;background:#fff8e2;border:3px solid var(--ink);border-radius:14px;padding:10px}
+.comicArt{font-size:52px;padding:16px 0;border-radius:10px;border:2px solid rgba(11,10,15,.25)}
+.comicArt.c1{background:linear-gradient(180deg,#e8cf9e,#c9a96f)}
+.comicArt.c2{background:linear-gradient(180deg,#3b1054,#12082b)}
+.comicArt.c3{background:linear-gradient(180deg,#dff6ff,#8fd8ff)}
+.comicArt.c4{background:linear-gradient(180deg,#0d5c63,#123a4a)}
+#comicGrid figcaption{font-weight:800;font-size:14px;margin-top:8px;color:#5b4632}
+#mapGrid{display:flex;flex-direction:column;gap:10px;margin:14px 0;text-align:left}
+.worldRow{background:#fff8e2;border:3px solid var(--ink);border-radius:16px;padding:10px 14px}
+.worldRow h3{margin:0 0 8px;font-size:17px;letter-spacing:1px}
+.levelRow{display:flex;gap:10px;flex-wrap:wrap}
+.levelBtn{flex:1 1 120px;padding:12px 6px;border-radius:14px;border:3px solid var(--ink);
+  background:linear-gradient(180deg,#fff,#f3e5c3);font-weight:900;font-size:15px;color:var(--ink);
+  box-shadow:0 4px 0 var(--ink)}
+.levelBtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.levelBtn.locked{opacity:.45;filter:grayscale(.8)}
+.levelBtn .stars{display:block;color:#c9861d;font-size:17px;letter-spacing:3px}
+.levelBtn.boss{background:linear-gradient(180deg,#ff7a3c,#e62e2d);color:#fff}
+.levelBtn.boss .stars{color:#ffd23e}
+#shopGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:14px 0;text-align:left}
+.shopCard{background:#fff8e2;border:3px solid var(--ink);border-radius:16px;padding:12px}
+.shopCard h3{margin:0;font-size:16px}
+.shopCard p{margin:6px 0;font-size:13px;font-weight:700;color:#5b4632;min-height:34px}
+.shopCard .pips{letter-spacing:3px;color:#c9861d;font-weight:900}
+.shopCard button{width:100%;margin-top:8px;padding:10px;border-radius:11px;border:3px solid var(--ink);
+  background:linear-gradient(180deg,#ffd23e,#ff9e1b);font-weight:900;font-size:15px;color:var(--ink);
+  box-shadow:0 4px 0 var(--ink)}
+.shopCard button:disabled{opacity:.45;box-shadow:none}
+.shopCard button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+#missionList{display:flex;flex-direction:column;gap:10px;margin:14px 0;text-align:left}
+.mission{background:#fff8e2;border:3px solid var(--ink);border-radius:14px;padding:12px 14px;font-weight:800}
+.mission .mBar{height:12px;border:2px solid var(--ink);border-radius:7px;overflow:hidden;background:#e8dcc0;margin-top:7px}
+.mission .mFill{height:100%;background:linear-gradient(90deg,var(--volt),#58b368)}
+.mission.done{border-color:#58b368}
+.setRow{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px 2px;
+  font-weight:900;font-size:16px;text-align:left}
+.setRow input[type=range]{flex:1;accent-color:var(--red);height:28px}
+.setRow select{font:inherit;font-weight:900;padding:8px;border-radius:10px;border:3px solid var(--ink);background:#fff8e2}
+.setRow input[type=checkbox]{width:26px;height:26px;accent-color:var(--red)}
+.challengeRow{display:flex;gap:8px;margin-top:14px;align-items:center;justify-content:center;flex-wrap:wrap}
+#challengeInput{flex:1 1 200px;padding:11px 14px;border-radius:12px;border:3px solid var(--ink);
+  font:inherit;font-weight:800;background:#fff8e2;color:var(--ink);min-width:0}
+.skinBtn .rarity{display:block;font-size:10px;letter-spacing:1px;text-transform:uppercase}
+.rarity.common{color:#8a5a1d}.rarity.uncommon{color:#2e8f57}.rarity.rare{color:#2277cc}
+.rarity.epic{color:#8b46c7}.rarity.legendary{color:#c9861d}
+[dir=rtl] .panel{text-align:center}
+[dir=rtl] #mapGrid,[dir=rtl] #shopGrid,[dir=rtl] #missionList{text-align:right}
+[dir=rtl] .setRow{text-align:right}
+@media (max-width:560px){#comicGrid{grid-template-columns:1fr 1fr}.comicArt{font-size:38px}
+  #touch button{width:56px;height:56px;font-size:22px}#tJump{width:68px;height:68px}}

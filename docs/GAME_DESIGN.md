@@ -68,3 +68,85 @@ pause on visibilitychange. F3 shows the dev HUD.
 2. Boss guardians per world; ignite/fireball verb; dimension-shift key
 3. ES-module split + Node sim tests; Tauri PC build; offline PWA
 4. Online daily leaderboard + score-code verification for friends
+
+---
+
+# V2 — The Multiverse Awakens (shipped)
+
+Built from the V2 AI council (`docs/ai-council/*-v2.md`): ChatGPT story/
+bosses/shop, Gemini visuals/audio, Grok retention/viral, Claude refactor/
+save/i18n/tests. Strangler upgrade of V1, not a rewrite.
+
+## Story premise
+
+The Matchbox King stole the Original Spark; the Giant Hand is the
+Collector, reaching through portals to grab Matchy. Comic-panel intro
+(matchbox → Last Spark → baby dragon → the Hand), then the multiverse
+rail: **5 worlds × 3 levels**, each capped by a guardian. Clearing 5-3
+restores the Spark.
+
+## Adventure structure
+
+- Hand-designed chunk-pattern sequences per level (gap/enemy/wall/echo
+  mixes), seeded deterministically; goal portal ends non-boss levels.
+- Stars: clear ★ / spark haul ★ / fast-or-untouched ★; ★★★ = S-RANK.
+  Unlock progression + total ★/45 on the map and menu.
+- Tutorial prompts through level 1-1 (pace → jump → dash → fireball →
+  stomp → dimension → dragon), skippable by just playing.
+- Bosses (FSM intro → attacks → enrage at 35% HP, 0.55s telegraphs,
+  title cards, HP bar): Matchbox King (lobbed buckets), Chrome Conductor
+  (bot summons + bolts), Cubic Titan (telegraphed falling blocks, glowing
+  core), Loom Djinn (carpet spirit, bucket volleys), The Collector
+  (swoop-grab hand, stompable when low). Damage: fireball, stomp,
+  dragon zap, CLS ram. Rewards 300–1000 ✦.
+
+## Combat trio + movement
+
+- **Fireball (F)** costs 0.10 fuse (fuse slowly rekindles), shop-scaled
+  damage/cooldown. **Dimension shift (Q)** toggles Present/Echo:
+  rune-marked ledges and enemies exist in one dimension only.
+  **Dragon (E)** commands a zap (auto-zap slower); Dragon Bond upgrade
+  makes the buddy permanent. Double jump (shop), wall-slide/wall-jump,
+  dash with shop recharge, spark magnet, spare-hat start shield,
+  flame-capacity fuse segments. `buildStats()` derives all modifiers
+  from upgrade levels; purchases are simple bank transactions.
+
+## Retention
+
+- 3 daily missions (seeded pool, progress bars, auto-claim spark reward),
+  streak with freeze, Giant Shoe "SOLE SURVIVOR" endless event,
+  challenge codes `M2.seed.target.checksum` (tamper-evident), photo-mode
+  PNG snapshot with sticker bar, score-card PNG, rarity wardrobe
+  (common/uncommon/rare/epic/legendary, 7 skins, buy-once ownership),
+  15 achievements.
+
+## Presentation & audio
+
+- 4-band depth: baked-feel sky/landmarks (Azadi Tower, neon billboards,
+  voxel obelisk, snow peaks + parked CLS, inkwood tower), parallax
+  silhouettes, weather/light (acid rain, gold motes, embers, snow,
+  god-ray wedges), floor glow/reflection. Distant dragon circles all skies.
+- Animation: verlet scarf (7 nodes), hat dual spring (tilt + lift pop),
+  expression states with 120ms-class timing, squash-and-stretch.
+- Transitions: 1930 iris wipe on run start, portal flash, boss title cards.
+- Music: bed + melodic + percussion intensity layers on the bar clock,
+  boss stem (faster, minor drive), per-world scales; UI/buy/fire/shift/
+  roar/victory SFX; music/SFX sliders.
+
+## Settings, save, i18n
+
+- Settings: music/SFX volume, quality Auto/High/Low, shake toggle,
+  EN/FA language with RTL DOM layout (canvas stays LTR gameplay).
+- Save V2: deep-default merge, future-version reject, debounced persist +
+  persist-on-hide, raw V1 backup key, V1 bank-threshold skin ownership
+  granted on migration (spending can never re-lock a skin).
+- i18n key parity EN/FA enforced by test.
+
+## Tests (headless Node, DOM/canvas stubs)
+
+Migration fixture (best/bank/skin/owned/backup), i18n parity, level
+validation (15 levels/5 bosses), challenge-code roundtrip + tamper
+reject, shop purchase + stats + no re-lock, story sim (jump/fire/shift/
+dash), boss spawn/damage/enrage/defeat/clear/stars/unlock, daily
+determinism, missions claim, perf (3600 ticks ≈ 115 ms), `node --check`,
+HTTP serve check for index/css/js.
