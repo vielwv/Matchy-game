@@ -1,4 +1,46 @@
-# 🔥 Matchy: Don't Burn Out! — The Last Spark · V2
+# 🔥 Matchy: Don't Burn Out! — The Last Spark · V3
+
+## 🌆 V3 — City of Sparks (3D open world) · `play3d.html`
+
+GTA × Cyberpunk in the browser: flat 2D cartoon **Matchy** (billboard sprite,
+locked rubber-hose design) inside a neon 3D city at dusk — the contrast style.
+Built with **Three.js r160, vendored** at `js/vendor/three.module.min.js`
+(MIT, © Three.js Authors) so GitHub Pages needs no CDN. Everything else is
+procedural: zero art/audio assets.
+
+- **City** — instanced towers with lit-window facades, neon signs (incl.
+  برج آزادی / قالی ایرانی), street grid with crosswalks, wet-road neon
+  streaks, streetlights, fog, sky-dome shader, stars/moon, rain toggle,
+  drones/hover cars, **Azadi Tower** landmark, Persian arches + lanterns,
+  voxel district, snow pines, giant robot-hand statue, stunt ramps.
+- **On foot** — WASD camera-relative run, Shift sprint, Space jump,
+  F fireball, mouse-drag camera + wheel zoom, touch joystick + buttons.
+- **CLS coupe** — `E` enter/exit, arcade driving, Space handbrake **drift**
+  with multiplier + blue-spark scoring, Shift boost, headlights + underglow,
+  speedometer, ramp **AIR TIME** slow-mo stamp.
+- **Living city** — lane traffic that brakes/honks, **wanted stars ★1–5**
+  (hit traffic/police/fireball), police chase with lightbars + bust meter,
+  wanted decay when you break away, respawn.
+- **Missions** — checkpoint race, spark hunt, drift target, stunt jump,
+  fuse delivery; beacon + timer + cash rewards. **Daily Stunt** seed mode.
+- **HUD** — circular minimap (sparks/police/beacon/Azadi), fuse, stars,
+  cash, drift, mission; photo mode PNG (`C`), share-card PNG, day/night
+  toggle, quality Auto/High/Low (adaptive DPR), **EN/FA + RTL**, procedural
+  WebAudio (engine pitch, siren, drift screech, synth music), localStorage
+  bests/achievements.
+- **Performance** — instancing (buildings/trim/lights/crosswalks/streaks/
+  voxel/pines), spatial-hash AABB collision (car = 3 circles), fixed
+  timestep, pooled particles/fireballs, DPR cap + adaptive quality, fog
+  culling, no postprocessing (fake glow sprites).
+
+Honest limits vs real GTA: one compact district (~380×380 m), primitive-built
+cars/buildings, no pedestrians/interiors/story cutscenes, simple traffic and
+police AI. It's a joyful arcade slice, not a AAA city — and it loads in a
+browser tab.
+
+The V2 2D game below remains as **Classic mode** (`index.html`), linked both ways.
+
+---
 
 A dependency-free HTML5 Canvas adventure platformer starring **Matchy**, the
 1930s rubber-hose matchstick. Every world has a spark. Every spark has a price.

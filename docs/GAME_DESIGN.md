@@ -150,3 +150,12 @@ reject, shop purchase + stats + no re-lock, story sim (jump/fire/shift/
 dash), boss spawn/damage/enrage/defeat/clear/stars/unlock, daily
 determinism, missions claim, perf (3600 ticks ≈ 115 ms), `node --check`,
 HTTP serve check for index/css/js.
+
+## V3 — City of Sparks (3D)
+GTA × Cyberpunk browser open world (`play3d.html`, Three.js vendored MIT).
+Flat 2D Matchy billboard in neon 3D city. Districts: Neon downtown, Persian
+(Azadi Tower + arches), Blockverse voxel, Frost pines, robot-hand statue.
+Loop: explore on foot → drive CLS → drift/stunt → missions → wanted/police
+chase → escape/bust. Roadmap: pedestrians, garage/upgrades, more cars
+(Matchbox/Lowrider/Shah Royale), helicopter at ★4+, story missions,
+chunk streaming for a bigger map, replay GIF.

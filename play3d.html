@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#130b2e">
+<meta name="description" content="Matchy: City of Sparks — a 3D neon open-world game. Drive the CLS, drift, collect sparks, outrun the police.">
+<title>Matchy: City of Sparks — 3D</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='29' y='26' width='7' height='34' rx='3' fill='%23d8b07a'/%3E%3Ccircle cx='32' cy='20' r='13' fill='%23e62e2d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles3d.css">
+<script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js"}}</script>
+</head><body>
+<canvas id="gl"></canvas>
+<div id="vignette"></div>
+<div id="hud" class="hidden">
+  <div id="topLeft">
+    <div id="stars" title="Wanted">☆☆☆☆☆</div>
+    <div id="fuseWrap"><span>🔥</span><div id="fuseBar"><div id="fuseFill"></div></div></div>
+    <div id="bustWrap" class="hidden"><span data-i18n="busted">BUSTED</span><div id="bustBar"><div id="bustFill"></div></div></div>
+  </div>
+  <div id="topRight">
+    <div id="sparkBox">✦ <span id="sparks">0</span></div>
+    <div id="cashBox">$ <span id="cash">0</span></div>
+    <div id="driftBox" class="hidden">DRIFT ×<span id="driftMult">1</span> · <span id="driftScore">0</span></div>
+  </div>
+  <div id="mission"><div id="missionTitle">MISSION</div><div id="missionText"></div><div id="missionTimer"></div></div>
+  <canvas id="minimap" width="168" height="168"></canvas>
+  <div id="speedo" class="hidden"><span id="speed">0</span><small>km/h</small></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="toast" class="hidden"></div>
+  <div id="stamp" class="hidden"></div>
+  <div id="hudBtns">
+    <button id="photoBtn" aria-label="Photo">📸</button>
+    <button id="dayBtn" aria-label="Day night">🌙</button>
+    <button id="rainBtn" aria-label="Rain">🌧️</button>
+    <button id="muteBtn" aria-label="Mute">🔊</button>
+    <button id="pauseBtn" aria-label="Pause">⏸</button>
+  </div>
+  <div id="controlsHint"></div>
+</div>
+
+<section id="menu">
+  <p class="kicker">✦ MATCHY MULTIVERSE CITY ✦</p>
+  <h1>MATCHY</h1><p class="subtitle">CITY OF SPARKS</p>
+  <p class="tagline" data-i18n="tagline">One tiny matchstick. One neon city. Don't burn out.</p>
+  <button id="playBtn" class="bigBtn primary" data-i18n="play">▶ ENTER THE CITY</button>
+  <div class="row">
+    <button id="dailyBtn" class="bigBtn" data-i18n="daily">📅 DAILY STUNT</button>
+    <button id="shareBtn" class="bigBtn" data-i18n="share">🃏 SHARE CARD</button>
+    <a class="bigBtn linkBtn" href="index.html" data-i18n="classic">🎞️ CLASSIC 2D</a>
+  </div>
+  <div class="row small">
+    <label><span data-i18n="quality">Quality</span>
+      <select id="qualitySel"><option value="auto">Auto</option><option value="high">High</option><option value="low">Low</option></select></label>
+    <label><span data-i18n="language">Language</span>
+      <select id="langSel"><option value="en">English</option><option value="fa">فارسی</option></select></label>
+  </div>
+  <p id="bestLine"></p>
+  <div class="howto" id="howto"></div>
+</section>
+
+<section id="pause" class="hidden panel">
+  <h2 data-i18n="paused">PAUSED</h2>
+  <button id="resumeBtn" class="bigBtn primary" data-i18n="resume">▶ RESUME</button>
+  <button id="respawnBtn" class="bigBtn" data-i18n="respawn">↺ RESPAWN</button>
+  <a class="bigBtn linkBtn" href="index.html" data-i18n="classic">🎞️ CLASSIC 2D</a>
+  <div class="howto" id="howto2"></div>
+</section>
+
+<div id="touch" class="hidden">
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div id="touchBtns">
+    <button id="tJump">⬆</button><button id="tFire">🔥</button>
+    <button id="tCar">🚗</button><button id="tBrake">🛑</button>
+  </div>
+</div>
+<div id="loading">STRIKING THE MATCH…</div>
+<script type="module" src="js/game3d.js"></script>
+</body></html>
