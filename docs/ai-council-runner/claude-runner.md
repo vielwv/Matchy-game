@@ -1,0 +1,1 @@
+Claude arch: player fixed world scrolls, ASCII patterns cell4 chunk48 ring8, gap>=speed*.55, validator BFS, instanced per type, curve shader, laneW2.2 jump9.5 g26 slide.6 buffer.15 fastfall, collision intervals low[0,.7] high[1.1,2.6] train[0,3.2] side stumble, speed14-34 asymptotic tau90, camera x*.6 FOV62+, swipe on move threshold6%, pooling adaptive DPR tests bot soak.

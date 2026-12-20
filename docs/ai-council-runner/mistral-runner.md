@@ -1,0 +1,1 @@
+Mistral audio: 16th scheduler layers kick/bass, hats>=16 arp>=24 lead/snare>=32 tempo116-152 filter opens, SFX synth coin pentatonic climbs combo, near-miss whoosh hitstop FOV, chaser drone vignette 3 stumbles, squash dust trauma.

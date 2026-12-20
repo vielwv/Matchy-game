@@ -1,4 +1,30 @@
-# 🔥 Matchy: Don't Burn Out! — The Last Spark · V4
+# 🔥 MATCHY: LAST SPARK RUN — 3-lane endless runner · `runner.html`
+
+**New headline game** (Subway Surfers-style, Matchy world), built from the
+8-AI council notes in `docs/ai-council-runner/`. City of Sparks (`play3d.html`)
+and Classic 2D (`index.html`) remain linked as secondary modes.
+
+- Flat 2D cartoon Matchy (canvas-drawn, run/jump/slide poses, squash, lean,
+  blob shadow, flame glow) sprinting 3 rail lanes; the **Giant Hand** chases
+  from behind, closes in on every stumble, and telegraphs **finger-slam**
+  lane attacks with a red target ring.
+- Trains (dodge, roof-run, ramp-launch onto), amber low barriers (jump),
+  blue overhead signs (slide) — fair pattern rows, never all lanes blocked,
+  asymptotic speed 13→33 m/s, candy spark-river stretches.
+- Flame meter → HOT STREAK multiplier → OVERHEAT SMASH; TOO CLOSE near-miss
+  chains; stumble vs head-on crash; revive keys; dragon rescue.
+- Power-ups: magnet, hat shield, rocket shoes, ×2 score, spark doubler,
+  dragon guard, giant smash. Zones cycle every ~600m through portals:
+  Neon Rush → Bazaar Blitz → Blockverse → Frostbite Express → Last Dimension.
+- 3-slot missions, shop (upgrades + 5 skins), daily seeded run, best/bank
+  saved in `localStorage`, EN/FA + RTL, procedural layered music that
+  unlocks with speed, share-card PNG, swipe/arrows/WASD with input buffer,
+  pooled obstacles/sparks/props, world-curve shader, adaptive DPR.
+
+Controls: ⬅➡/A/D or swipe = lane · ⬆/W/Space = jump · ⬇/S = slide/fast-fall
+· P pause · M mute.
+
+---
 
 ## 🌆 V4 — City Never Sleeps (3D open world) · `play3d.html`
 

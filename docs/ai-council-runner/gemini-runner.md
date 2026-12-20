@@ -1,0 +1,1 @@
+Gemini visuals: flat hero ink outline rim, blob shadow scale, Y billboard tilt, 5 themes palettes Neon/Bazaar/Blockverse/Frost/Multiverse, camera FOV56-60 elevated, world curve shader, FOV widen speed, obstacle color coding tall=dodge low amber jump overhead slide, animations lane snap lean hat, run squash, jump tuck slam, slide sparks.

@@ -1,0 +1,1 @@
+DeepSeek code: lanes -2.5/0/2.5 base12 max32 ramp.35 jump11 grav-28 slide.55 chunk40x4, lane lerp 1-0.001^dt, fair patterns never block3 gap>=0.45*speed, AABB, magnet radius4.5 pull18, pooling zero GC fixed1/60.

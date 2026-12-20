@@ -1,0 +1,1 @@
+Kimi retention: first30s momentum trivial dodge reward near-miss, asymptotic speed, candy stretch 45-60s, median first death45-90s, 2 currencies, 3 mission slots staggered, characters identity sink, revive keys rare once after60s 2s grace, metrics.

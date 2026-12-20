@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14082e">
+<meta name="description" content="MATCHY: LAST SPARK RUN — a 3-lane endless runner. Outrun the Giant Hand through neon rails, bazaars, blockverse and frost.">
+<title>MATCHY: LAST SPARK RUN 🔥</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='29' y='26' width='7' height='34' rx='3' fill='%23d8b07a'/%3E%3Ccircle cx='32' cy='20' r='13' fill='%23e62e2d'/%3E%3Cpath d='M32 0c5 7 5 11 0 15-5-4-5-8 0-15z' fill='%23ffb02e'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles-runner.css">
+</head><body>
+<canvas id="gl"></canvas>
+<div id="vignette"></div>
+<div id="dangerVig" class="hidden"></div>
+
+<div id="hud" class="hidden">
+  <div id="topLeft">
+    <div id="score">0</div>
+    <div id="subScore"><span id="dist">0m</span> · <span id="mult">×1</span></div>
+    <div id="flameWrap"><span>🔥</span><div id="flameBar"><div id="flameFill"></div></div><span id="flameLabel"></span></div>
+    <div id="powerRow"></div>
+  </div>
+  <div id="topRight">
+    <div id="sparkBox">✦ <span id="sparks">0</span></div>
+    <div id="zoneBox">🌆 NEON RUSH</div>
+    <div id="keyBox">🗝️ <span id="keys">0</span></div>
+  </div>
+  <div id="hudBtns">
+    <button id="muteBtn" aria-label="Mute">🔊</button>
+    <button id="pauseBtn" aria-label="Pause">⏸</button>
+  </div>
+  <div id="toast" class="hidden"></div>
+  <div id="stamp" class="hidden"></div>
+  <div id="missionTicker" class="hidden"></div>
+  <div id="controlsHint">⬅➡ / swipe lane · ⬆ jump · ⬇ slide · P pause · M mute</div>
+</div>
+
+<section id="menu" class="panel">
+  <p class="kicker">✦ THE GIANT HAND IS COMING ✦</p>
+  <h1>MATCHY</h1>
+  <p class="subtitle">LAST SPARK RUN</p>
+  <p class="tagline" id="tagline">Run the rails. Dodge the trains. Don't get grabbed.</p>
+  <div class="row">
+    <button id="playBtn" class="bigBtn primary">▶ RUN!</button>
+    <button id="dailyBtn" class="bigBtn">📅 DAILY RUN</button>
+  </div>
+  <div class="row">
+    <button id="shopBtn" class="bigBtn small">🛒 SHOP</button>
+    <button id="missionsBtn" class="bigBtn small">🎯 MISSIONS</button>
+    <button id="langBtn" class="bigBtn small">🌐 فارسی</button>
+    <button id="menuMute" class="bigBtn small">🔊</button>
+  </div>
+  <p id="bestLine" class="bestLine"></p>
+  <p id="bankLine" class="bestLine"></p>
+  <div class="howto">
+    <span><kbd>⬅</kbd><kbd>➡</kbd> / <kbd>A</kbd><kbd>D</kbd> lane</span>
+    <span><kbd>⬆</kbd>/<kbd>W</kbd>/<kbd>SPACE</kbd> jump</span>
+    <span><kbd>⬇</kbd>/<kbd>S</kbd> slide / fast-fall</span>
+    <span>📱 swipe</span><span>🟠 jump · 🔵 slide · 🚆 dodge / roof-run</span>
+  </div>
+  <div class="row secondary">
+    <a href="play3d.html" class="ghostBtn">🌆 City of Sparks (3D)</a>
+    <a href="index.html" class="ghostBtn">🎞️ Classic 2D</a>
+  </div>
+</section>
+
+<section id="shopPanel" class="panel wide hidden">
+  <p class="kicker">🛒 MATCHBOX SHOP</p><h2 id="shopTitle">Upgrades & Skins</h2>
+  <p class="bestLine" id="shopBank"></p>
+  <div id="shopGrid"></div>
+  <button id="shopBack" class="bigBtn">↩ Back</button>
+</section>
+
+<section id="missionsPanel" class="panel hidden">
+  <p class="kicker">🎯 MISSIONS</p><h2 id="missionsTitle">Mission Board</h2>
+  <div id="missionList"></div>
+  <button id="missionsBack" class="bigBtn">↩ Back</button>
+</section>
+
+<section id="pausePanel" class="panel small hidden">
+  <h2>⏸ <span id="pauseTitle">Paused</span></h2>
+  <p class="tagline" id="pauseText">The Hand waits. Impatiently.</p>
+  <button id="resumeBtn" class="bigBtn primary">▶ Resume</button>
+  <button id="restartBtn" class="bigBtn">↻ Restart</button>
+  <button id="quitBtn" class="bigBtn">🏠 Menu</button>
+</section>
+
+<section id="overPanel" class="panel small hidden">
+  <p class="kicker" id="deathStamp">GRABBED!</p>
+  <h2 id="deathTitle">The Hand got him!</h2>
+  <p class="tagline" id="deathText"></p>
+  <div id="finalStats"></div>
+  <p id="newBest" class="hidden">★ NEW BEST! ★</p>
+  <button id="reviveBtn" class="bigBtn primary hidden">🗝️ Revive</button>
+  <button id="againBtn" class="bigBtn primary">🔥 Run again</button>
+  <button id="shareBtn" class="bigBtn">🖼 Share card</button>
+  <button id="overMenuBtn" class="bigBtn">🏠 Menu</button>
+</section>
+
+<div id="loading">STRIKING THE MATCH…</div>
+<script type="module" src="js/runner.js"></script>
+</body></html>
