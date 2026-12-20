@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a0f">
+<meta name="description" content="Matchy: Don't Burn Out! A rubber-hose endless platformer. Every world has a spark. Every spark has a price.">
+<title>Matchy: Don't Burn Out!</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='29' y='26' width='7' height='34' rx='3' fill='%23d8b07a'/%3E%3Ccircle cx='32' cy='20' r='13' fill='%23e62e2d'/%3E%3Cpath d='M32 0c5 7 5 11 0 15-5-4-5-8 0-15z' fill='%23ffb02e'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="stage" aria-label="Matchy game">
+  <canvas id="game" aria-label="Matchy: Don't Burn Out game canvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden" aria-live="off">
+    <div id="fuseWrap" title="Fuse">
+      <span id="fuseFlame">🔥</span>
+      <div id="fuseBar"><div id="fuseFill"></div><div id="fuseTicks"></div></div>
+      <span id="shieldBadge" class="hidden" title="Hat shield">🎩</span>
+    </div>
+    <div id="scoreBox">
+      <div id="score">0</div>
+      <div id="subScore"><span id="dist">0m</span> · <span id="sparks">✦ 0</span></div>
+      <div id="combo" class="hidden">COMBO ×2</div>
+    </div>
+    <div id="hudBtns">
+      <button id="muteBtn" class="iconBtn" aria-label="Mute">🔊</button>
+      <button id="pauseBtn" class="iconBtn" aria-label="Pause">⏸</button>
+    </div>
+    <div id="worldToast" class="hidden"></div>
+    <div id="achToast" class="hidden"></div>
+    <div id="powerBar" class="hidden"><span id="powerLabel"></span><div id="powerTrack"><div id="powerFill"></div></div></div>
+  </div>
+
+  <!-- Touch controls -->
+  <div id="touch" class="hidden">
+    <div class="touchSide">
+      <button id="tLeft" aria-label="Slow down">◀</button>
+      <button id="tRight" aria-label="Speed up">▶</button>
+    </div>
+    <div class="touchSide">
+      <button id="tDash" aria-label="Dash">💨</button>
+      <button id="tJump" aria-label="Jump">⬆</button>
+    </div>
+  </div>
+
+  <!-- Menu -->
+  <section id="menu" class="panel">
+    <div class="marquee">
+      <div class="bulbs" aria-hidden="true"></div>
+      <p class="kicker">✦ THE LAST SPARK ✦</p>
+      <h1>MATCHY</h1>
+      <p class="subtitle">DON'T BURN OUT!</p>
+      <p class="tagline">Every world has a spark. Every spark has a price.</p>
+    </div>
+
+    <div class="menuRow">
+      <button id="playBtn" class="bigBtn primary">▶&nbsp; PLAY</button>
+      <button id="dailyBtn" class="bigBtn">📅 DAILY FUSE</button>
+    </div>
+    <p id="bestLine" class="bestLine"></p>
+
+    <div class="wardrobe">
+      <p class="wardrobeTitle">WARDROBE <span id="bankLine"></span></p>
+      <div id="skinRow" role="radiogroup" aria-label="Choose skin"></div>
+    </div>
+
+    <div class="howto">
+      <span><kbd>SPACE</kbd>/<kbd>W</kbd> jump</span>
+      <span><kbd>SHIFT</kbd>/<kbd>X</kbd> flame dash</span>
+      <span><kbd>A</kbd><kbd>D</kbd> pace</span>
+      <span>stomp bots · dodge water · grab ✦ sparks</span>
+      <span><kbd>P</kbd> pause · <kbd>M</kbd> mute</span>
+    </div>
+    <button id="menuMute" class="ghostBtn">🔊 Sound on</button>
+  </section>
+
+  <!-- Pause -->
+  <section id="pausePanel" class="panel small hidden">
+    <h2>⏸ Intermission</h2>
+    <p class="tagline">Matchy is catching his breath. Carefully. He's flammable.</p>
+    <button id="resumeBtn" class="bigBtn primary">▶ Resume</button>
+    <button id="restartBtn" class="bigBtn">↻ Restart run</button>
+    <button id="quitBtn" class="bigBtn">🏠 Back to menu</button>
+  </section>
+
+  <!-- Game over -->
+  <section id="overPanel" class="panel small hidden">
+    <p class="kicker" id="deathStamp">EXTINGUISHED</p>
+    <h2 id="deathTitle">Soaked!</h2>
+    <p class="tagline" id="deathText">A bucket of water ended the show.</p>
+    <div id="finalStats"></div>
+    <p id="newBest" class="hidden">★ NEW BEST! ★</p>
+    <button id="againBtn" class="bigBtn primary">🔥 Strike again</button>
+    <button id="shareBtn" class="bigBtn">🖼 Share score card</button>
+    <button id="overMenuBtn" class="bigBtn">🏠 Menu</button>
+  </section>
+</main>
+<script src="js/game.js"></script>
+</body>
+</html>
