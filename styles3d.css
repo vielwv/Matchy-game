@@ -49,3 +49,27 @@ kbd{background:#f7f4ea;color:#0b0a0f;border-radius:5px;padding:1px 7px;font-fami
 #loading{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#130b2e;font-weight:1000;letter-spacing:3px;color:#ffd23e}
 [dir=rtl] #topLeft{left:auto;right:14px}[dir=rtl] #topRight{right:auto;left:14px;text-align:left}
 @media(max-width:640px){#minimap{width:112px;height:112px}#speedo{font-size:36px;bottom:190px}#mission{top:74px}#controlsHint{display:none}#hudBtns{top:150px}}
+
+#heatBox{color:#ff9ecb;font-size:15px;text-shadow:0 0 10px #ff2a85,0 2px 0 #000}
+#districtBox{color:#00f0ff;font-size:14px;letter-spacing:1px;text-shadow:0 0 10px #00f0ff,0 2px 0 #000}
+#clockBox{color:#ffe9a8;font-size:14px;text-shadow:0 1px 3px #000}
+#copBubble{position:absolute;left:50%;top:27%;transform:translateX(-50%) rotate(-2deg);background:#fff;color:#111;border:3px solid #111;border-radius:16px;padding:9px 16px;font-weight:1000;font-size:17px;max-width:88vw;text-align:center;box-shadow:0 5px 0 #111}
+#copBubble:after{content:"";position:absolute;left:50%;bottom:-14px;border:7px solid transparent;border-top-color:#111}
+#objectiveBox{position:absolute;left:50%;bottom:calc(118px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(0,20,30,.68);border:1px solid #00f0ff;color:#dffaff;border-radius:999px;padding:6px 14px;font-weight:900;font-size:14px;white-space:nowrap}
+#phone{position:fixed;inset:0;z-index:15;display:flex;align-items:center;justify-content:center;background:rgba(3,2,14,.45);padding:14px}
+#phoneFrame{width:min(430px,96vw);max-height:92vh;display:flex;flex-direction:column;background:linear-gradient(180deg,#17122e,#0b0620);border:3px solid #00f0ff;border-radius:34px;box-shadow:0 0 0 6px #111,0 0 44px rgba(0,240,255,.55);overflow:hidden}
+#phoneHead{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;font-weight:1000;letter-spacing:1px;color:#00f0ff}
+#phoneClose{background:#ff2a85;color:#fff;border:2px solid #fff;border-radius:50%;width:34px;height:34px;font-weight:1000;cursor:pointer}
+#phoneTabs{display:flex;gap:5px;padding:0 10px 10px;flex-wrap:wrap}
+#phoneTabs button{flex:1;padding:9px 4px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;font-weight:900;cursor:pointer;font-size:13px}
+#phoneTabs button.active{background:#ffd23e;color:#111}
+#phoneBody{padding:4px 16px 16px;overflow:auto;font-size:15px;line-height:1.45}
+#phoneBody h3{margin:8px 0;color:#ffd23e}
+#phoneBody .card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:11px 13px;margin:9px 0}
+#phoneBody button.action{display:block;width:100%;margin:7px 0;padding:11px;border-radius:12px;border:2px solid #111;background:linear-gradient(180deg,#fff3b0,#ffd23e);color:#111;font-weight:1000;cursor:pointer;font-size:15px}
+#phoneBody button.action:disabled{opacity:.45;cursor:default}
+#phoneBody .swatches{display:flex;gap:8px;flex-wrap:wrap}
+#phoneBody .swatch{width:42px;height:42px;border-radius:50%;border:3px solid #fff;cursor:pointer}
+#phoneMap{width:100%;border-radius:14px;border:2px solid rgba(255,255,255,.4);background:#100c26}
+#phoneFoot{text-align:center;font-size:12px;opacity:.75;padding:0 0 12px}
+@media(max-width:640px){#objectiveBox{bottom:calc(218px + env(safe-area-inset-bottom));font-size:12px}#copBubble{top:31%;font-size:15px}}

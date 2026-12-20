@@ -1,4 +1,47 @@
-# 🔥 Matchy: Don't Burn Out! — The Last Spark · V3
+# 🔥 Matchy: Don't Burn Out! — The Last Spark · V4
+
+## 🌆 V4 — City Never Sleeps (3D open world) · `play3d.html`
+
+Built from the 9-AI council notes in `docs/ai-council-v4/`:
+
+- **Living city** — 30 pedestrians walk sidewalks, swing arms, flee danger,
+  cartoon dodge-hop cars (no gore), recycle around the player.
+- **5 districts** — Neon Central, Persian Quarter, Blockverse, Frost,
+  Industrial/Collector: gateway signs, glow halos, ground rings, HUD +
+  minimap + phone-map labels, visit-all achievement.
+- **Day/night cycle** — smooth 6-minute cycle (dawn/day/dusk/night),
+  sky/fog/lights/moon interpolate, HUD clock; 🌙 button jumps day↔night.
+- **📱 Phone (Tab / button)** — Story tracker, Jobs (start any mission type
+  + trigger chaos), district Map, Garage, Stats/achievements/poster/share.
+- **Story chain** — 8-stage "The Collector" arc: contact at Azadi → spark
+  run → CLS to Persian Quarter → drift → Blockverse signal → hot escape to
+  safehouse → Factory Zero delivery → Giant Hand finale (press F).
+- **Garage** — paint + underglow swatches, Engine/Handling upgrades Lv.0–5
+  that really change top speed/accel/steering; all saved.
+- **Chaos events** — every ~65–105 s (or from phone): Gravity Glitch,
+  Neon Blackout, Match Rain (catch falling matches for sparks/cash).
+- **Funny police** — dialogue bubbles, 💧 water truck at ★3+ (spray drains
+  fuse/slows car), 👞 Shoe Captain at ★4+ (telegraphed stomp ring, trauma
+  shake + hitstop).
+- **Objective guide** — 3D arrow + glowing road ribbon + distance pill
+  (story target first, then mission beacon).
+- **Heat economy** — payouts ×(1 + wanted×0.5); HUD heat multiplier.
+- **Feel/visuals** — fake-bloom halos, wet puddle reflections, trauma²
+  camera shake, boost FOV kick, hitstop on crashes, speed-sensitive
+  steering + countersteer assist drift.
+- **Wanted poster** — 🪧 button renders a sepia WANTED poster PNG from your
+  screenshot with stars, funny charge and reward.
+- **Save** — `localStorage matchy3d.v4`: cash, sparks, garage, story stage,
+  chaos count, districts visited (plus existing bests/achievements).
+
+Controls unchanged (WASD/mouse/Space/Shift/E/F/C/P/M + touch), plus
+**Tab = phone**. EN/FA + RTL preserved.
+
+Honest limits: still one compact ~380×380 m city, primitive cars/peds,
+no interiors/pedestrian dialogue/cutscenes, simple AI, localStorage save
+(no IndexedDB/chunk streaming yet — see council notes for V5 path).
+
+---
 
 ## 🌆 V3 — City of Sparks (3D open world) · `play3d.html`
 
